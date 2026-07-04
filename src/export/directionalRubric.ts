@@ -88,10 +88,10 @@ export function renderDirectionalRubric(rubric: Rubric, opts?: { title?: string 
   lines.push('Plus a one-line reason grounded in the response text.')
   lines.push('')
   lines.push(
-    'NOTE: the order in which axes are presented per item may be randomized — do',
+    'NOTE: Score the axes in the order given per item (the order is randomized per',
   )
-  lines.push('not assume the order above is canonical. Score each named axis regardless of')
-  lines.push('the order it appears in for a given item.')
+  lines.push('item to control halo effects). Do not assume the order above is canonical;')
+  lines.push('score each named axis regardless of the order it appears in for a given item.')
   lines.push('')
 
   return lines.join('\n')

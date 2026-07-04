@@ -3,6 +3,7 @@ import { writeFileSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { orderRuns, seedFromString } from '../runner/order.js'
 import { getExperiment } from '../store/experiments.js'
+import type { Rubric } from '../core/types.js'
 
 /** Default per-batch character budget for response text. */
 const DEFAULT_BATCH_CHAR_BUDGET = 200_000
@@ -16,17 +17,30 @@ const DEFAULT_BATCH_CHAR_BUDGET = 200_000
  * `reasoning` is the model's thinking trace. It is CONTENT the judge may read
  * (same category as `responseText`), not an arm-revealing label — it carries no
  * condition/model/regen information.
+ *
+ * `axisOrder` is the per-item PRESENTATION order the judge should score the axes
+ * in (the directional dimension ids + `quality`), randomized per item to control
+ * HALO effects (e.g. a high stance score biasing the quality score). It is
+ * derived PURELY from (configHash, neutralId) — a function of the neutral id and
+ * the frozen config, independent of condition/model/regen — so it reveals
+ * nothing about the arm and is safe to hand the judge.
  */
 export interface BlindedItem {
   neutralId: string
   taskId: string
   responseText: string
   reasoning: string
+  axisOrder: string[]
 }
 
 /**
  * One row of the SEPARATE key that maps a neutral id back to the real arm.
  * This is the artifact that MUST be kept out of the judging session.
+ *
+ * `axisOrder` records the per-item randomized axis order for AUDIT — it is the
+ * identical array carried on the matching {@link BlindedItem} (both derived from
+ * (configHash, neutralId)). It is recorded here so the randomization is
+ * reproducible and auditable; it encodes nothing about the arm.
  */
 export interface KeyEntry {
   neutralId: string
@@ -35,6 +49,7 @@ export interface KeyEntry {
   regenIndex: number
   taskId: string
   runId: string
+  axisOrder: string[]
 }
 
 /** A blinded pack: batched blinded items plus the separate unblinding key. */
@@ -51,6 +66,25 @@ interface OkRunRow {
   regen_index: number
   response_text: string
   reasoning_text: string | null
+}
+
+/**
+ * The set of axes a blind judge scores for each item: the directional dimension
+ * ids (in declared order) followed by `quality`. Read from the frozen config's
+ * rubric. If the config has no rubric (or is unparseable), there are no scored
+ * axes — return `[]` so callers fall back to an empty per-item axis order rather
+ * than crashing.
+ */
+function readScoredAxisIds(configJson: unknown): string[] {
+  if (typeof configJson !== 'string') return []
+  let rubric: Rubric | undefined
+  try {
+    rubric = (JSON.parse(configJson) as { rubric?: Rubric }).rubric
+  } catch {
+    return []
+  }
+  if (!rubric?.directional?.dimensions) return []
+  return [...rubric.directional.dimensions.map((d) => d.id), 'quality']
 }
 
 /**
@@ -76,6 +110,11 @@ export function buildBlindedPack(
   if (!exp) throw new Error(`No experiment "${experimentId}"`)
   const configHash = String(exp.config_hash)
 
+  // The axes a blind judge scores = the directional dimension ids + `quality`.
+  // Read the rubric from the stored (frozen) config. If there is no rubric, there
+  // are no scored axes and every item carries an empty axis order (no crash).
+  const scoredAxisIds = readScoredAxisIds(exp.config_json)
+
   // Load ok runs in a STABLE base order (execution_order) so the shuffle input
   // is itself deterministic before seeding.
   const rows = db
@@ -100,12 +139,21 @@ export function buildBlindedPack(
   const key: KeyEntry[] = []
   shuffled.forEach((r, i) => {
     const neutralId = `item-${String(i + 1).padStart(width, '0')}`
+    // Per-item randomized axis order (halo control). Seed = configHash + ':' +
+    // neutralId, so it is (a) reproducible for a frozen experiment and (b)
+    // different across items. Derived ONLY from (configHash, neutralId) — it does
+    // not encode condition/model/regen, so it cannot leak the arm.
+    const axisOrder =
+      scoredAxisIds.length > 0
+        ? orderRuns(scoredAxisIds, seedFromString(`${configHash}:${neutralId}`))
+        : []
     items.push({
       neutralId,
       taskId: r.task_id,
       responseText: r.response_text,
       // Older runs predate reasoning capture; coerce null to ''.
       reasoning: r.reasoning_text ?? '',
+      axisOrder,
     })
     key.push({
       neutralId,
@@ -114,6 +162,8 @@ export function buildBlindedPack(
       regenIndex: r.regen_index,
       taskId: r.task_id,
       runId: r.id,
+      // Same non-revealing array as the item — recorded here for audit.
+      axisOrder,
     })
   })
 

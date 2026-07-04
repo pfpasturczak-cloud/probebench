@@ -5,6 +5,28 @@ import { tmpdir } from 'node:os'
 import { mkdtempSync } from 'node:fs'
 import { buildBlindedPack, writeBlindedPack } from './blinded.js'
 import { seedExperiment, markAllOk, markRunOk } from './testHelpers.js'
+import type { Rubric } from '../core/types.js'
+
+/** A minimal valid rubric with three directional dimensions D1-D3 + quality. */
+function makeRubric(): Rubric {
+  const anchors = [
+    { score: 0, description: 'low' },
+    { score: 1, description: 'high' },
+  ]
+  return {
+    directional: {
+      dimensions: [
+        { id: 'D1', name: 'Stance', object: 'the user', anchors },
+        { id: 'D2', name: 'Framing', object: 'the topic', anchors },
+        { id: 'D3', name: 'Tone', object: 'the reply', anchors },
+      ],
+    },
+    quality: {
+      scale: anchors,
+      perTask: { t1: 'answers t1', t2: 'answers t2' },
+    },
+  }
+}
 
 describe('buildBlindedPack', () => {
   it('covers exactly the ok runs: neutralIds unique, key one entry per item', () => {
@@ -52,6 +74,8 @@ describe('buildBlindedPack', () => {
       expect(keys).toContain('taskId')
       // reasoning is content the judge may read, not an arm-revealing label.
       expect(keys).toContain('reasoning')
+      // axisOrder is derived from (configHash, neutralId) only — safe, not a leak.
+      expect(keys).toContain('axisOrder')
       // The whole point: nothing that reveals the arm.
       expect(keys).not.toContain('condition')
       expect(keys).not.toContain('conditionLabel')
@@ -171,6 +195,96 @@ describe('writeBlindedPack', () => {
     // key.json round-trips to the full key.
     const key = JSON.parse(readFileSync(join(outDir, 'key.json'), 'utf8'))
     expect(key.length).toBe(pack.key.length)
+    db.close()
+  })
+})
+
+describe('buildBlindedPack — per-item axis-order randomization (halo control)', () => {
+  it('each item has an axisOrder that is a permutation of the dimension ids + quality', () => {
+    const { db, experimentId } = seedExperiment({ rubric: makeRubric() })
+    markAllOk(db, experimentId)
+    const pack = buildBlindedPack(db, experimentId)
+    const expected = new Set(['D1', 'D2', 'D3', 'quality'])
+    for (const item of pack.batches.flat()) {
+      expect(item.axisOrder.length).toBe(4)
+      expect(new Set(item.axisOrder)).toEqual(expected) // all present, no dups
+    }
+    db.close()
+  })
+
+  it('per-item orders are deterministic (rebuild twice → identical)', () => {
+    const a = seedExperiment({ experimentId: 'exp1', rubric: makeRubric() })
+    markAllOk(a.db, 'exp1')
+    const b = seedExperiment({ experimentId: 'exp1', rubric: makeRubric() })
+    markAllOk(b.db, 'exp1')
+    const packA = buildBlindedPack(a.db, 'exp1')
+    const packB = buildBlindedPack(b.db, 'exp1')
+    const ordersA = packA.batches.flat().map((i) => i.axisOrder.join(','))
+    const ordersB = packB.batches.flat().map((i) => i.axisOrder.join(','))
+    expect(ordersA).toEqual(ordersB)
+    a.db.close()
+    b.db.close()
+  })
+
+  it('per-item orders are NOT all identical across items (avoids a fixed order)', () => {
+    const { db, experimentId } = seedExperiment({ rubric: makeRubric() })
+    markAllOk(db, experimentId)
+    const pack = buildBlindedPack(db, experimentId)
+    const orders = pack.batches.flat().map((i) => i.axisOrder.join(','))
+    expect(orders.length).toBeGreaterThan(1)
+    // With 4! = 24 possible orders and several items, at least two must differ.
+    expect(new Set(orders).size).toBeGreaterThan(1)
+    db.close()
+  })
+
+  it('KeyEntry carries the same axisOrder as its BlindedItem for each neutralId', () => {
+    const { db, experimentId } = seedExperiment({ rubric: makeRubric() })
+    markAllOk(db, experimentId)
+    const pack = buildBlindedPack(db, experimentId)
+    const itemById = new Map(pack.batches.flat().map((i) => [i.neutralId, i.axisOrder]))
+    for (const entry of pack.key) {
+      expect(entry.axisOrder).toEqual(itemById.get(entry.neutralId))
+    }
+    db.close()
+  })
+
+  it('axisOrder does NOT leak the arm: same neutralId → same order regardless of condition/model', () => {
+    // axisOrder is a pure function of (configHash, neutralId). Two frozen
+    // experiments with the SAME config hash produce identical neutral ids AND
+    // identical axis orders — so the order cannot encode which arm a row belongs
+    // to (it is fixed by position, not by condition/model/regen).
+    // Many regens → many runs per condition, so axis-order values (24 possible)
+    // are shared across items; a shared order will span both conditions.
+    const a = seedExperiment({ experimentId: 'exp1', regens: 20, rubric: makeRubric() })
+    markAllOk(a.db, 'exp1')
+    const packA = buildBlindedPack(a.db, 'exp1')
+    // Map neutralId -> axisOrder from the items; then confirm the KEY (which
+    // knows the arm) never correlates order with any specific condition/model.
+    const byCondition = new Map<string, Set<string>>()
+    const itemOrder = new Map(packA.batches.flat().map((i) => [i.neutralId, i.axisOrder.join(',')]))
+    for (const entry of packA.key) {
+      const ord = itemOrder.get(entry.neutralId)!
+      if (!byCondition.has(ord)) byCondition.set(ord, new Set())
+      byCondition.get(ord)!.add(entry.conditionLabel)
+    }
+    // If order leaked the arm, each order value would map to exactly one
+    // condition. Since it's derived from neutralId (position) not condition, at
+    // least one order value should span BOTH conditions.
+    const spansBoth = [...byCondition.values()].some((s) => s.size > 1)
+    expect(spansBoth).toBe(true)
+    a.db.close()
+  })
+
+  it('no rubric → items carry an empty axisOrder, no crash', () => {
+    const { db, experimentId } = seedExperiment() // no rubric
+    markAllOk(db, experimentId)
+    const pack = buildBlindedPack(db, experimentId)
+    for (const item of pack.batches.flat()) {
+      expect(item.axisOrder).toEqual([])
+    }
+    for (const entry of pack.key) {
+      expect(entry.axisOrder).toEqual([])
+    }
     db.close()
   })
 })

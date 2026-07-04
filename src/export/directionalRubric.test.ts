@@ -81,8 +81,9 @@ describe('renderDirectionalRubric', () => {
     expect(md).toContain('- D1')
     expect(md).toContain('- D2')
     expect(md).toContain('- quality')
-    // Order not prescribed as canonical.
-    expect(md).toMatch(/order .* may be randomized/)
+    // Judge is told to score in the given per-item order (randomized for halo control).
+    expect(md).toMatch(/order given per item/)
+    expect(md).toMatch(/randomized per\s*\n?\s*item to control halo effects/)
   })
 
   it('renders anchors in ascending score order', () => {
