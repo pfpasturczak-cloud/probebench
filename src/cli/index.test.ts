@@ -89,6 +89,30 @@ describe('cli handlers', () => {
       expect(withDocs.worstCaseUsd).toBeGreaterThan(baseline.worstCaseUsd)
       expect(withDocs.cachedUsd).toBeLessThan(withDocs.worstCaseUsd)
     })
+
+    it('prices @attach documentFiles at their REAL token size (C1 regression)', async () => {
+      const baseline = await cmdEstimate({ templatePath: writeTemplate(tinyTemplate()) }, { log })
+
+      // A real ~40k-char doc (~10k tokens at chars/4) written to disk and attached
+      // via an @attach placeholder + documentFiles — the path estimate must resolve
+      // instead of treating the ref as 0 tokens.
+      const docPath = join(dir, 'big-doc.txt')
+      writeFileSync(docPath, 'lorem ipsum '.repeat(4000)) // ~48k chars → ~12k tokens
+      const templatePath = writeTemplate(
+        tinyTemplate({
+          conditions: [
+            { label: 'A', documents: ['@attach:doc'], systemPrompt: null, prefix: null, suffix: null },
+            { label: 'B', documents: [], systemPrompt: null, prefix: null, suffix: null },
+          ],
+          documentFiles: { doc: docPath },
+        }),
+      )
+
+      const withDoc = await cmdEstimate({ templatePath }, { log })
+      // If the doc were counted as 0 (the C1 bug), this would equal the baseline.
+      expect(withDoc.worstCaseUsd).toBeGreaterThan(baseline.worstCaseUsd * 2)
+      expect(withDoc.cachedUsd).toBeLessThan(withDoc.worstCaseUsd)
+    })
   })
 
   describe('cmdFreeze', () => {

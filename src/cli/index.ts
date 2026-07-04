@@ -6,7 +6,7 @@ import { Command } from 'commander'
 import type Database from 'better-sqlite3'
 import { openDb } from '../store/db.js'
 import { freeze } from '../core/freeze.js'
-import { putDocument } from '../store/documents.js'
+import { putDocument, getDocument } from '../store/documents.js'
 import { estimateCost, type CostEstimate } from '../core/estimate.js'
 import { DEFAULT_PRICE_TABLE } from '../core/pricing.js'
 import { ExperimentConfigSchema } from '../core/schema.js'
@@ -144,25 +144,61 @@ export function resolveAttachments(
   return resolved
 }
 
+/** Collect the distinct document content-hashes referenced by a config's conditions. */
+function collectDocumentHashes(config: Record<string, unknown>): Set<string> {
+  const hashes = new Set<string>()
+  const conditions = (config.conditions as { documents?: unknown }[] | undefined) ?? []
+  for (const cond of conditions) {
+    for (const d of (cond.documents as string[] | undefined) ?? []) hashes.add(d)
+  }
+  return hashes
+}
+
 // --- estimate ---
 
 export interface EstimateOptions {
   templatePath: string
+  baseDir?: string
 }
 
 /**
- * Estimate the dollar cost of a template before freezing. Doc token counts are
- * resolved from an optional `docTokens` (hash→count) map on the raw template;
- * absent entries count as 0.
+ * Estimate the dollar cost of a template before freezing.
+ *
+ * Document token counts come from the ACTUAL attached documents: if the template
+ * declares `documentFiles`, we resolve its `@attach:` refs into a throwaway
+ * in-memory db (exactly as freeze does) and read the real `token_count` of each
+ * stored document, so the estimate prices the large context docs at their true
+ * size. This is the whole point of the guardrail — an estimate that omitted the
+ * ~50k-token book would badly under-report cost. A template may instead supply a
+ * literal `docTokens` (hash→count) map, used as a fallback for any ref not
+ * resolved from a file; unresolved refs count as 0.
  */
 export async function cmdEstimate(
   opts: EstimateOptions,
   deps: BaseDeps,
 ): Promise<CostEstimate> {
   const raw = readTemplate(opts.templatePath)
-  const config = ExperimentConfigSchema.parse(raw)
-  const docTokens = (raw.docTokens as Record<string, number> | undefined) ?? {}
 
+  // Resolve documents through the real store so token counts are the true sizes.
+  const docTokens: Record<string, number> = {
+    ...((raw.docTokens as Record<string, number> | undefined) ?? {}),
+  }
+  let configForEstimate: unknown = raw
+  if (raw.documentFiles !== undefined) {
+    const tmp = openDb(':memory:')
+    try {
+      const resolved = resolveAttachments(tmp, raw, { baseDir: opts.baseDir })
+      // Map each resolved doc hash → its real stored token count.
+      for (const hash of collectDocumentHashes(resolved)) {
+        docTokens[hash] = getDocument(tmp, hash)?.tokenCount ?? 0
+      }
+      configForEstimate = resolved
+    } finally {
+      tmp.close()
+    }
+  }
+
+  const config = ExperimentConfigSchema.parse(configForEstimate)
   const estimate = estimateCost(config, docTokens, DEFAULT_PRICE_TABLE)
   deps.log(`worst-case: $${estimate.worstCaseUsd.toFixed(4)}`)
   deps.log(`cached:     $${estimate.cachedUsd.toFixed(4)}`)
@@ -372,8 +408,9 @@ export function buildProgram(): Command {
   program
     .command('estimate')
     .argument('<templatePath>', 'path to the experiment template JSON')
-    .action(async (templatePath: string) => {
-      await cmdEstimate({ templatePath }, stdout)
+    .option('--base-dir <path>', 'base dir for resolving documentFiles paths')
+    .action(async (templatePath: string, options: { baseDir?: string }) => {
+      await cmdEstimate({ templatePath, baseDir: options.baseDir }, stdout)
     })
 
   program
