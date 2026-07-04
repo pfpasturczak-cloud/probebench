@@ -1,0 +1,30 @@
+/**
+ * OpenRouter pricing is expressed in DOLLARS PER TOKEN (its native unit). Every
+ * value in a {@link ModelPrice} is therefore a per-token dollar rate, not a
+ * per-million-token rate.
+ */
+export interface ModelPrice {
+  /** Full input (prompt) price, $ per token. */
+  input: number
+  /** Output (completion) price, $ per token. */
+  output: number
+  /** Cache-read price for previously-cached input, $ per token. */
+  cacheRead: number
+}
+
+/** Maps an OpenRouter model id to its per-token pricing. */
+export type PriceTable = Record<string, ModelPrice>
+
+/**
+ * Bundled pricing snapshot for the three template models, verified against live
+ * OpenRouter pricing on 2026-07-04. All values are $ per token.
+ *
+ * This is a static snapshot, not a live fetch — refresh it manually when prices
+ * change. The estimator throws on any model id absent from the table it's given,
+ * so stale/missing entries fail loudly rather than costing a silent $0.
+ */
+export const DEFAULT_PRICE_TABLE: PriceTable = {
+  'anthropic/claude-opus-4.8': { input: 0.000005, output: 0.000025, cacheRead: 0.0000005 },
+  'openai/gpt-5.5-20260423': { input: 0.000005, output: 0.00003, cacheRead: 0.0000005 },
+  'google/gemini-3.5-flash-20260519': { input: 0.0000015, output: 0.000009, cacheRead: 0.00000015 },
+}
