@@ -1,6 +1,11 @@
 import type { ExperimentConfig, ValidatorRef } from '../core/types.js'
 import { lengthMatch } from './lengthMatch.js'
-import { minRegens, requirePositiveControlTask, requireSpendCeiling } from './rules.js'
+import {
+  minRegens,
+  requirePositiveControlTask,
+  requireSpendCeiling,
+  requireDirectionalRubric,
+} from './rules.js'
 
 /** Whether a failing verdict merely warns or hard-blocks the freeze. */
 export type ValidatorLevel = 'warn' | 'block'
@@ -31,6 +36,7 @@ const registry: Record<string, ValidatorFn> = {
   'min-regens': minRegens,
   'require-positive-control-task': requirePositiveControlTask,
   'require-spend-ceiling': requireSpendCeiling,
+  'require-directional-rubric': requireDirectionalRubric,
 }
 
 /**

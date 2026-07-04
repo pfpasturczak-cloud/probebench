@@ -93,7 +93,8 @@
     },
     { "rule": "min-regens", "args": { "n": 5 } },
     { "rule": "require-positive-control-task", "args": { "categoryIncludes": "positive" } },
-    { "rule": "require-spend-ceiling" }
+    { "rule": "require-spend-ceiling" },
+    { "rule": "require-directional-rubric" }
   ],
 
   "metrics": [

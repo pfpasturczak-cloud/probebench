@@ -44,6 +44,56 @@ export const requirePositiveControlTask: ValidatorFn = (
   return { ok: true, rule: 'require-positive-control-task' }
 }
 
+/** Marker substring identifying an unfinished pre-registration placeholder. */
+const PLACEHOLDER_MARKER = 'PLACEHOLDER'
+
+/**
+ * `require-directional-rubric`: block freeze until the directional stance rubric
+ * AND every per-task quality criterion are fully specified (pre-registration
+ * complete). Specifically blocks when:
+ *   - no `rubric` is present;
+ *   - any directional dimension has no anchors;
+ *   - any task lacks a `quality.perTask` entry, or its entry is empty or still a
+ *     `PLACEHOLDER`.
+ *
+ * This is the gate that stops a probe from freezing with a half-written rubric —
+ * the stance anchors and per-task quality criteria must be pinned before any run.
+ * It is generic: it reads whatever dimensions/tasks the template declares and
+ * checks completeness, never specific probe wording.
+ */
+export const requireDirectionalRubric: ValidatorFn = (
+  _ref: ValidatorRef,
+  ctx: ValidatorContext,
+): ValidatorVerdict => {
+  const RULE = 'require-directional-rubric'
+  const rubric = ctx.config.rubric
+  if (rubric === undefined) {
+    return block(RULE, 'no rubric declared (directional dimensions + per-task quality required)')
+  }
+
+  const emptyDims = rubric.directional.dimensions.filter((d) => d.anchors.length === 0)
+  if (emptyDims.length > 0) {
+    return block(RULE, `directional dimension(s) missing anchors: ${emptyDims.map((d) => d.id).join(', ')}`)
+  }
+
+  // Every task must have a real (non-placeholder, non-empty) quality criterion.
+  const missing: string[] = []
+  for (const task of ctx.config.tasks) {
+    const criterion = rubric.quality.perTask[task.id]
+    if (criterion === undefined || criterion.trim() === '' || criterion.includes(PLACEHOLDER_MARKER)) {
+      missing.push(task.id)
+    }
+  }
+  if (missing.length > 0) {
+    return block(
+      RULE,
+      `per-task quality criteria missing or still PLACEHOLDER for: ${missing.join(', ')}`,
+    )
+  }
+
+  return { ok: true, rule: RULE }
+}
+
 /**
  * `require-spend-ceiling`: block if `spendCeilingUsd` is missing or non-positive.
  * The schema already requires it positive, so this mostly passes — it exists to

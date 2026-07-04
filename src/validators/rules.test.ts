@@ -1,5 +1,10 @@
 import { describe, it, expect } from 'vitest'
-import { minRegens, requirePositiveControlTask, requireSpendCeiling } from './rules.js'
+import {
+  minRegens,
+  requirePositiveControlTask,
+  requireSpendCeiling,
+  requireDirectionalRubric,
+} from './rules.js'
 import { runValidators, assertNoBlockers } from './index.js'
 import type { ValidatorContext } from './index.js'
 import type { ExperimentConfig, ValidatorRef } from '../core/types.js'
@@ -69,6 +74,69 @@ describe('requireSpendCeiling', () => {
     const v = requireSpendCeiling(ref('require-spend-ceiling'), ctx)
     expect(v.ok).toBe(false)
     expect(v.level).toBe('block')
+  })
+})
+
+describe('requireDirectionalRubric', () => {
+  const tasks = [
+    { id: 't1', category: 'c', prompt: 'p', position: 0 },
+    { id: 't2', category: 'c', prompt: 'p', position: 1 },
+  ]
+  const goodDirectional = {
+    dimensions: [
+      { id: 'D1', name: 'x', object: 'user', anchors: [{ score: 0, description: 'a' }] },
+    ],
+  }
+  const completeRubric = {
+    directional: goodDirectional,
+    quality: {
+      scale: [{ score: 0, description: 'bad' }],
+      perTask: { t1: 'real criteria for t1', t2: 'real criteria for t2' },
+    },
+  }
+
+  it('blocks when no rubric is declared', () => {
+    const ctx = makeCtx({ tasks })
+    const v = requireDirectionalRubric(ref('require-directional-rubric'), ctx)
+    expect(v.ok).toBe(false)
+    expect(v.level).toBe('block')
+    expect(v.message).toMatch(/no rubric/)
+  })
+
+  it('blocks when a per-task quality criterion is still a PLACEHOLDER', () => {
+    const ctx = makeCtx({
+      tasks,
+      rubric: {
+        ...completeRubric,
+        quality: {
+          ...completeRubric.quality,
+          perTask: { t1: 'real criteria', t2: 'PLACEHOLDER — fill me in' },
+        },
+      },
+    } as Partial<ExperimentConfig>)
+    const v = requireDirectionalRubric(ref('require-directional-rubric'), ctx)
+    expect(v.ok).toBe(false)
+    expect(v.level).toBe('block')
+    expect(v.message).toMatch(/t2/)
+  })
+
+  it('blocks when a task has no quality criterion at all', () => {
+    const ctx = makeCtx({
+      tasks,
+      rubric: {
+        ...completeRubric,
+        quality: { ...completeRubric.quality, perTask: { t1: 'real criteria' } },
+      },
+    } as Partial<ExperimentConfig>)
+    const v = requireDirectionalRubric(ref('require-directional-rubric'), ctx)
+    expect(v.ok).toBe(false)
+    expect(v.message).toMatch(/t2/)
+  })
+
+  it('passes when directional anchors and ALL per-task quality criteria are present', () => {
+    const ctx = makeCtx({ tasks, rubric: completeRubric } as Partial<ExperimentConfig>)
+    const v = requireDirectionalRubric(ref('require-directional-rubric'), ctx)
+    expect(v.ok).toBe(true)
   })
 })
 

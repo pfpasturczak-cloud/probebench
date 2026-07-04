@@ -16,6 +16,20 @@ function readRaw(): Record<string, unknown> {
   return JSON.parse(readFileSync(TEMPLATE_PATH, 'utf8')) as Record<string, unknown>
 }
 
+/**
+ * The template ships with PLACEHOLDER per-task quality criteria (a
+ * pre-registration decision), so require-directional-rubric blocks freeze. This
+ * simulates Pedro completing them, so the freeze-path tests can exercise a fully
+ * pre-registered config.
+ */
+function withFilledRubric(raw: Record<string, unknown>): Record<string, unknown> {
+  const cfg = JSON.parse(JSON.stringify(raw)) as any
+  const filled: Record<string, string> = {}
+  for (const task of cfg.tasks) filled[task.id] = `real quality criteria for ${task.id}`
+  cfg.rubric.quality.perTask = filled
+  return cfg
+}
+
 describe('Remarkable Half template', () => {
   it('parses structurally against ExperimentConfigSchema', () => {
     // Schema strips unknown top-level keys (documentFiles, pilot, etc.) and the
@@ -23,10 +37,25 @@ describe('Remarkable Half template', () => {
     expect(() => ExperimentConfigSchema.parse(readRaw())).not.toThrow()
   })
 
-  it('freezes end-to-end after resolving attachments (length-match PASSES)', () => {
+  it('BLOCKS freeze while per-task quality criteria are still PLACEHOLDER', () => {
     const db = openDb(':memory:')
     try {
+      // Resolve attachments so length-match would pass; the rubric gate is the
+      // one that must block here (criteria unfilled = pre-registration incomplete).
       const resolved = resolveAttachments(db, readRaw(), { baseDir: REPO_ROOT })
+      expect(() =>
+        freeze(db, resolved, DEFAULT_PRICE_TABLE, { experimentId: 'ph' }),
+      ).toThrow(/require-directional-rubric|PLACEHOLDER/)
+      expect(getExperiment(db, 'ph')).toBeUndefined()
+    } finally {
+      db.close()
+    }
+  })
+
+  it('freezes end-to-end once attachments + rubric criteria are complete (270 runs)', () => {
+    const db = openDb(':memory:')
+    try {
+      const resolved = resolveAttachments(db, withFilledRubric(readRaw()), { baseDir: REPO_ROOT })
 
       const result = freeze(db, resolved, DEFAULT_PRICE_TABLE, { experimentId: 'remarkable' })
 
