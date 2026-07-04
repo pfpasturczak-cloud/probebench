@@ -10,7 +10,10 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "cli": "tsx src/cli/index.ts",
-    "server": "tsx server/index.ts"
+    "server": "tsx server/index.ts",
+    "web": "npm --prefix web run dev",
+    "web:install": "npm --prefix web install",
+    "ui": "concurrently -k -n server,web -c blue,magenta \"npm run server\" \"npm run web\""
   },
   "keywords": [],
   "author": "",
@@ -27,6 +30,7 @@
   "devDependencies": {
     "@types/better-sqlite3": "^7.6.13",
     "@types/node": "^26.1.0",
+    "concurrently": "^10.0.3",
     "tsx": "^4.23.0",
     "typescript": "^6.0.3",
     "vitest": "^4.1.9"
