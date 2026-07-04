@@ -261,4 +261,47 @@ describe('runExperiment', () => {
     expect(res.ok).toBe(4)
     db.close()
   })
+
+  it('contains an unexpected executeRun rejection to one run and keeps draining', async () => {
+    const db = openDb(':memory:')
+    freezeTiny(db, { conditionLabels: ['A', 'B'], taskIds: ['t1', 't2'], regens: 1 }) // 4 runs
+    // Corrupt one run's params_json so buildRequest's JSON.parse throws for it,
+    // which rejects out of executeRun rather than returning a 'failed' outcome.
+    const victim = db.prepare("SELECT id FROM runs LIMIT 1").get() as { id: string }
+    db.prepare("UPDATE runs SET params_json = '{not valid json' WHERE id = ?").run(victim.id)
+
+    const adapters = new Map<string, ProviderAdapter>([['model-a', new MockAdapter()]])
+    const res = await runExperiment(db, 'exp', { adapters, prices: PRICES, concurrency: 2 })
+
+    // The pool did not collapse: 3 runs completed ok, the corrupt one is failed.
+    expect(res.ok).toBe(3)
+    expect(res.failed).toBe(1)
+    const victimRow = db.prepare('SELECT status, error FROM runs WHERE id = ?').get(victim.id) as {
+      status: string
+      error: string | null
+    }
+    expect(victimRow.status).toBe('failed') // resumable, not stuck in 'running'
+    expect(victimRow.error).toBeTruthy()
+    db.close()
+  })
+
+  it('halts on ceiling under concurrency > 1, leaving remaining runs pending', async () => {
+    const db = openDb(':memory:')
+    freezeTiny(db, { conditionLabels: ['A', 'B'], taskIds: ['t1', 't2'], regens: 1, spendCeilingUsd: 0.00001 })
+    // Pre-spend past the tiny ceiling by marking one run ok with large usage.
+    const seed = db.prepare("SELECT id FROM runs LIMIT 1").get() as { id: string }
+    db.prepare(
+      "UPDATE runs SET status='ok', usage_json=? WHERE id=?",
+    ).run(JSON.stringify({ promptTokens: 100000, completionTokens: 100000, cachedTokens: 0 }), seed.id)
+
+    const adapters = new Map<string, ProviderAdapter>([['model-a', new MockAdapter()]])
+    const res = await runExperiment(db, 'exp', { adapters, prices: PRICES, concurrency: 2 })
+
+    // Ceiling already exceeded: every remaining run short-circuits, none dispatched.
+    expect(res.ok).toBe(0)
+    expect(res.skippedCeiling).toBeGreaterThanOrEqual(1)
+    const pending = (db.prepare("SELECT count(*) c FROM runs WHERE status='pending'").get() as { c: number }).c
+    expect(pending).toBe(3)
+    db.close()
+  })
 })

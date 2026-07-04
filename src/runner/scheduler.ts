@@ -22,6 +22,20 @@ export interface RunExperimentResult {
   skippedCeiling: number
 }
 
+/** Default number of concurrent {@link executeRun} calls if unspecified. */
+const DEFAULT_CONCURRENCY = 4
+
+/**
+ * Mark a run `failed` after an unexpected throw escaped {@link executeRun}. This
+ * keeps the row resumable (a later pass re-selects `failed` runs) instead of
+ * leaving it stuck in `running`.
+ */
+function markRunFailed(db: Database.Database, runId: string, err: unknown, now: number): void {
+  db.prepare(
+    `UPDATE runs SET status = 'failed', error = ?, updated_at = ? WHERE id = ?`,
+  ).run(String(err), now, runId)
+}
+
 interface SelectedRunRow {
   id: string
   experiment_id: string
@@ -65,7 +79,7 @@ export async function runExperiment(
   opts: RunExperimentOptions,
 ): Promise<RunExperimentResult> {
   const prices = opts.prices ?? DEFAULT_PRICE_TABLE
-  const concurrency = Math.max(1, opts.concurrency ?? 4)
+  const concurrency = Math.max(1, opts.concurrency ?? DEFAULT_CONCURRENCY)
 
   // 1. Select resumable work: pending + failed. `ok` runs are skipped.
   const rows = db
@@ -107,7 +121,9 @@ export async function runExperiment(
   const executeOptions: ExecuteOptions = { prices, ...opts.executeOpts }
 
   const tally: RunExperimentResult = { ok: 0, failed: 0, skippedCeiling: 0 }
-  // Once the ceiling is hit, workers stop pulling new runs; in-flight ones finish.
+  // Cooperative, best-effort halt: once set, workers stop pulling NEW runs, but
+  // up to `concurrency - 1` sibling runs already past the guard may still be in
+  // flight (and executeRun re-checks the ceiling before each dispatch anyway).
   let ceilingHit = false
   let next = 0
 
@@ -119,7 +135,19 @@ export async function runExperiment(
       if (index >= runs.length) return
       const run = runs[index]
       const adapter = opts.adapters.get(run.model)!
-      const outcome = await executeRun(db, adapter, run, executeOptions)
+      // executeRun normally funnels adapter/network errors into a 'failed'
+      // outcome, but it can still reject on unexpected paths (a corrupt frozen
+      // row failing buildRequest, or a SQLite write error). Contain that to this
+      // one run — mark it failed and keep draining the pool — rather than letting
+      // Promise.all collapse and leak sibling rejections.
+      let outcome: Awaited<ReturnType<typeof executeRun>>
+      try {
+        outcome = await executeRun(db, adapter, run, executeOptions)
+      } catch (err) {
+        markRunFailed(db, run.id, err, executeOptions.now?.() ?? Date.now())
+        tally.failed++
+        continue
+      }
       if (outcome === 'ok') tally.ok++
       else if (outcome === 'failed') tally.failed++
       else {
