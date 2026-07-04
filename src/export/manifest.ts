@@ -3,12 +3,28 @@ import { writeFileSync, mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { getExperiment } from '../store/experiments.js'
 import { countRunsByStatus } from '../store/runs.js'
+import { physicalOrderComparator } from '../runner/scheduler.js'
 
 /** Injected metadata for a manifest (kept out of export logic so it's deterministic). */
 export interface ManifestMeta {
   adapterVersion: string
   /** epoch millis — passed in, never read from the clock inside export logic. */
   generatedAt: number
+}
+
+/** The reproducibility manifest for an experiment (see {@link buildManifest}). */
+export interface Manifest {
+  experimentId: string
+  configHash: string
+  adapterVersion: string
+  generatedAt: number
+  spendCeilingUsd: unknown
+  pricingSnapshot: unknown
+  docHashes: string[]
+  logicalOrder: string[]
+  physicalOrder: string[]
+  orderingNote: string
+  runCountsByStatus: Record<string, number>
 }
 
 /**
@@ -26,19 +42,21 @@ export function buildManifest(
   db: Database.Database,
   experimentId: string,
   meta: ManifestMeta,
-): object {
+): Manifest {
   const exp = getExperiment(db, experimentId)
   if (!exp) throw new Error(`No experiment "${experimentId}"`)
 
   const rows = db
     .prepare(
-      `SELECT id, model, condition_id, execution_order
+      `SELECT id, model, condition_id, task_id, regen_index, execution_order
          FROM runs WHERE experiment_id = ?`,
     )
     .all(experimentId) as {
     id: string
     model: string
     condition_id: string
+    task_id: string
+    regen_index: number
     execution_order: number
   }[]
 
@@ -47,15 +65,18 @@ export function buildManifest(
     .sort((a, b) => a.execution_order - b.execution_order)
     .map((r) => r.id)
 
-  // Recompute the scheduler's cache-aware physical order: group by
-  // (model, condition_id). Mirrors runner/scheduler.ts.
+  // Recompute the scheduler's cache-aware physical order using the SAME shared
+  // comparator the scheduler dispatches with — including its (taskId, regenIndex)
+  // tiebreak — so this records the exact order runs are sent, not just their
+  // group placement.
   const physicalOrder = rows
     .slice()
-    .sort((a, b) => {
-      if (a.model !== b.model) return a.model < b.model ? -1 : 1
-      if (a.condition_id !== b.condition_id) return a.condition_id < b.condition_id ? -1 : 1
-      return 0
-    })
+    .sort((a, b) =>
+      physicalOrderComparator(
+        { model: a.model, conditionId: a.condition_id, taskId: a.task_id, regenIndex: a.regen_index },
+        { model: b.model, conditionId: b.condition_id, taskId: b.task_id, regenIndex: b.regen_index },
+      ),
+    )
     .map((r) => r.id)
 
   const docHashes = (
@@ -90,7 +111,7 @@ export function buildManifest(
 }
 
 /** Write a manifest object as pretty JSON, creating parent directories as needed. */
-export function writeManifest(manifest: object, filePath: string): void {
+export function writeManifest(manifest: Manifest, filePath: string): void {
   mkdirSync(dirname(filePath), { recursive: true })
   writeFileSync(filePath, JSON.stringify(manifest, null, 2) + '\n', 'utf8')
 }

@@ -42,8 +42,27 @@ interface SelectedRunRow {
   model: string
   condition_id: string
   task_id: string
+  regen_index: number
   params_json: string
   seed: number | null
+}
+
+/**
+ * The cache-aware physical dispatch order: group by `(model, condition_id)` so
+ * runs sharing a large document set are dispatched consecutively, then break ties
+ * by `(taskId, regenIndex)` for a total, deterministic order. Exported so the
+ * export manifest can record exactly the order the scheduler dispatches — a
+ * comparator keyed only on (model, condition_id) would leave intra-group order to
+ * stable-sort input order, which differs between the two call sites' queries.
+ */
+export function physicalOrderComparator(
+  a: { model: string; conditionId: string; taskId: string; regenIndex: number },
+  b: { model: string; conditionId: string; taskId: string; regenIndex: number },
+): number {
+  if (a.model !== b.model) return a.model < b.model ? -1 : 1
+  if (a.conditionId !== b.conditionId) return a.conditionId < b.conditionId ? -1 : 1
+  if (a.taskId !== b.taskId) return a.taskId < b.taskId ? -1 : 1
+  return a.regenIndex - b.regenIndex
 }
 
 /**
@@ -84,18 +103,19 @@ export async function runExperiment(
   // 1. Select resumable work: pending + failed. `ok` runs are skipped.
   const rows = db
     .prepare(
-      `SELECT id, experiment_id, model, condition_id, task_id, params_json, seed
+      `SELECT id, experiment_id, model, condition_id, task_id, regen_index, params_json, seed
          FROM runs
         WHERE experiment_id = ? AND status IN ('pending', 'failed')`,
     )
     .all(experimentId) as SelectedRunRow[]
 
-  const runs: ExecutableRun[] = rows.map((r) => ({
+  const runs: (ExecutableRun & { regenIndex: number })[] = rows.map((r) => ({
     id: r.id,
     experimentId: r.experiment_id,
     model: r.model,
     conditionId: r.condition_id,
     taskId: r.task_id,
+    regenIndex: r.regen_index,
     paramsJson: r.params_json,
     seed: r.seed,
   }))
@@ -111,12 +131,9 @@ export async function runExperiment(
   }
 
   // 2. Cache-aware physical ordering: group by (model, condition_id) so shared
-  // document sets are dispatched consecutively. execution_order is untouched.
-  runs.sort((a, b) => {
-    if (a.model !== b.model) return a.model < b.model ? -1 : 1
-    if (a.conditionId !== b.conditionId) return a.conditionId < b.conditionId ? -1 : 1
-    return 0
-  })
+  // document sets are dispatched consecutively, with a (taskId, regenIndex)
+  // tiebreak for a total, deterministic order. execution_order is untouched.
+  runs.sort(physicalOrderComparator)
 
   const executeOptions: ExecuteOptions = { prices, ...opts.executeOpts }
 

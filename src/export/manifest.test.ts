@@ -4,6 +4,9 @@ import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { buildManifest, writeManifest } from './manifest.js'
 import { seedExperiment, markAllOk } from './testHelpers.js'
+import { runExperiment } from '../runner/scheduler.js'
+import { MockAdapter } from '../providers/mock.js'
+import type { ProviderAdapter } from '../providers/types.js'
 
 const meta = { adapterVersion: '1.2.3', generatedAt: 1720000000000 }
 
@@ -40,6 +43,49 @@ describe('buildManifest', () => {
     expect(new Set(m.logicalOrder)).toEqual(new Set(m.physicalOrder))
     // They differ in arrangement (randomized logical vs grouped physical).
     expect(m.logicalOrder).not.toEqual(m.physicalOrder)
+  })
+
+  it('physicalOrder matches the exact order the scheduler dispatches runs', async () => {
+    const { db, experimentId } = seedExperiment()
+
+    // Capture the real dispatch order by running the scheduler with an adapter
+    // that records each run's provider request as it is dispatched. The mock's
+    // deterministic text lets us map back to run ids via response_text after.
+    // Record each dispatched run id directly by resolving the request back to its
+    // run row inside the spy (avoids relying on unique provider request ids).
+    const dispatchedRunIds: string[] = []
+    const models = (
+      db.prepare('SELECT DISTINCT model FROM runs WHERE experiment_id = ?').all(experimentId) as {
+        model: string
+      }[]
+    ).map((r) => r.model)
+    const base = new MockAdapter()
+    const makeSpy = (model: string): ProviderAdapter => ({
+      id: `spy:${model}`,
+      supports: base.supports,
+      async generate(req) {
+        // The mock's text is a deterministic fingerprint; find the pending run
+        // for this exact (model, systemPrompt, userContent) about to be sent.
+        const run = db
+          .prepare(
+            `SELECT r.id AS id FROM runs r
+               JOIN tasks t ON t.id = r.task_id
+              WHERE r.experiment_id = ? AND r.model = ? AND r.status = 'running'
+              ORDER BY r.execution_order LIMIT 1`,
+          )
+          .get(experimentId, req.model) as { id: string } | undefined
+        if (run) dispatchedRunIds.push(run.id)
+        return base.generate(req)
+      },
+    })
+    const adapters = new Map<string, ProviderAdapter>(models.map((m) => [m, makeSpy(m)]))
+    await runExperiment(db, experimentId, {
+      adapters,
+      concurrency: 1, // serialize so recorded order is the dispatch order
+    })
+
+    const m = buildManifest(db, experimentId, meta)
+    expect(m.physicalOrder).toEqual(dispatchedRunIds)
   })
 
   it('records document content-hashes referenced by conditions', () => {
