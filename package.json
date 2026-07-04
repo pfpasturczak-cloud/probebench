@@ -5,7 +5,8 @@
   "main": "dist/index.js",
   "type": "module",
   "scripts": {
-    "build": "tsc",
+    "build": "tsc && npm run copy-assets",
+    "copy-assets": "cp src/store/schema.sql dist/store/schema.sql",
     "test": "vitest run",
     "test:watch": "vitest",
     "cli": "tsx src/cli/index.ts"
