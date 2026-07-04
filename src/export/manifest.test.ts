@@ -88,6 +88,14 @@ describe('buildManifest', () => {
     expect(m.physicalOrder).toEqual(dispatchedRunIds)
   })
 
+  it('records which tokenizer produced documents.token_count', () => {
+    const { db, experimentId } = seedExperiment()
+    const m = buildManifest(db, experimentId, meta)
+    // Names the canonical counter so token-based comparisons (length-match) are
+    // auditable and apples-to-apples.
+    expect(m.tokenizer).toBe('estimateTokens:chars/4-heuristic')
+  })
+
   it('records document content-hashes referenced by conditions', () => {
     const { db, experimentId } = seedExperiment()
     // Attach a doc reference to a condition to exercise the doc-hash query.

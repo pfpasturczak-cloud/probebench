@@ -4,6 +4,7 @@ import { dirname } from 'node:path'
 import { getExperiment } from '../store/experiments.js'
 import { countRunsByStatus } from '../store/runs.js'
 import { physicalOrderComparator } from '../runner/scheduler.js'
+import { TOKENIZER_ID } from '../core/tokens.js'
 
 /** Injected metadata for a manifest (kept out of export logic so it's deterministic). */
 export interface ManifestMeta {
@@ -21,6 +22,8 @@ export interface Manifest {
   spendCeilingUsd: unknown
   pricingSnapshot: unknown
   docHashes: string[]
+  /** Identifier of the tokenizer that produced documents.token_count. */
+  tokenizer: string
   logicalOrder: string[]
   physicalOrder: string[]
   orderingNote: string
@@ -102,6 +105,7 @@ export function buildManifest(
     spendCeilingUsd: exp.spend_ceiling_usd,
     pricingSnapshot,
     docHashes,
+    tokenizer: TOKENIZER_ID,
     logicalOrder,
     physicalOrder,
     orderingNote:

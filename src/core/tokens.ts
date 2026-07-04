@@ -1,4 +1,13 @@
 /**
+ * Canonical identifier of the tokenizer that produces `documents.token_count`.
+ * Recorded in the export manifest so token-based comparisons (e.g. the
+ * length-match validator) are auditable and apples-to-apples against ONE counter
+ * — real model tokenizers disagree, so the manifest must name which was used.
+ * Update this string if {@link estimateTokens} is ever swapped for a real one.
+ */
+export const TOKENIZER_ID = 'estimateTokens:chars/4-heuristic'
+
+/**
  * Estimate the number of tokens in `text` using a crude chars/4 heuristic.
  *
  * This is a rough approximation intended only for cost pre-estimation (e.g.

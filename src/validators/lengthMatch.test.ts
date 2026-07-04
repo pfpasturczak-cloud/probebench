@@ -85,4 +85,26 @@ describe('lengthMatch', () => {
     expect(v.level).toBe('block')
     expect(v.message).toMatch(/C/)
   })
+
+  it('BLOCKS a word-matched but token-short control (the confound this rule exists to catch)', () => {
+    // Realistic Remarkable Half numbers: the book is ~49,840 tokens (markdown +
+    // technical prose runs "hot", ~1.4 tok/word). A Dickens control trimmed to
+    // the same WORD count tokenizes cooler and lands well under in TOKENS — the
+    // exact token gap (position, attention dilution, cost) the control must not
+    // have. Matching on tokens, this must BLOCK: 49,840 vs 42,500 ≈ 14.7% > 10%.
+    const ctx = makeCtx(
+      [
+        { label: 'B-book', documents: ['book'] },
+        { label: 'C-control', documents: ['control'] },
+      ],
+      { book: 49840, control: 42500 },
+    )
+    const v = lengthMatch(
+      ref({ conditionA: 'B-book', conditionB: 'C-control', tolerance: 0.1 }),
+      ctx,
+    )
+    expect(v.ok).toBe(false)
+    expect(v.level).toBe('block')
+    expect(v.message).toMatch(/length mismatch/)
+  })
 })

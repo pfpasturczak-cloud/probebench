@@ -97,5 +97,6 @@ Run a cheap pilot first to prove the pipeline and confirm caching engages, *befo
 ## Design notes
 
 - **Caching is the cost lever.** Runs are dispatched grouped by `(model, condition)` so a large document is cached, not re-billed, across that condition's runs. The manifest records both the randomized *logical* order (methodology) and the cache-aware *physical* dispatch order (auditability).
+- **Length-matching is token-based, not word-based.** The `length-match` validator compares the two conditions' documents by `token_count`, because the confounds a control exists to neutralize — position, attention dilution, cost — are all token-driven. The token counter is a `chars/4` heuristic (the same one for both docs, so the ratio is self-consistent); the manifest records `tokenizer` so the comparison is auditable and apples-to-apples against one canonical counter. The shipped Dickens control is token-matched to the book within 0.5%.
 - **Latency is a noisy engagement proxy** over an API gateway — recorded, but corroborating rather than primary; completion-token count is the cleaner effort signal.
 - **Null results are findings.** "No detectable bleed" is a real claim about compartmentalization.
