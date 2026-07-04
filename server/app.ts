@@ -3,6 +3,7 @@ import type { ProviderAdapter } from '../src/providers/types.js'
 import { openDb } from '../src/store/db.js'
 import { registerEstimate } from './routes/estimate.js'
 import { registerDocuments } from './routes/documents.js'
+import { registerFreeze } from './routes/freeze.js'
 
 /**
  * Options for {@link buildApp}. Everything the server needs to reach the engine
@@ -59,6 +60,7 @@ export function buildApp(opts: BuildAppOptions): FastifyInstance {
 
   registerEstimate(app)
   registerDocuments(app)
+  registerFreeze(app)
 
   return app
 }
