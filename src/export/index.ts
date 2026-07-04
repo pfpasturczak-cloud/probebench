@@ -6,6 +6,12 @@ import { buildManifest, writeManifest } from './manifest.js'
 import { renderSummaryStats, writeSummaryStats, type MetricSection } from './stats.js'
 import { renderRubric, writeRubric } from './rubric.js'
 import { renderDirectionalRubric, writeDirectionalRubric } from './directionalRubric.js'
+import {
+  renderDirectionalByProximity,
+  renderStanceQualityCrossTab,
+  writeDirectionalStats,
+  type JudgedScore,
+} from './directionalStats.js'
 import { getExperiment } from '../store/experiments.js'
 import type { Rubric } from '../core/types.js'
 
@@ -20,6 +26,12 @@ export { computeMetricCells, renderSummaryStats, writeSummaryStats } from './sta
 export type { MetricSection } from './stats.js'
 export { renderRubric, writeRubric } from './rubric.js'
 export { renderDirectionalRubric, writeDirectionalRubric } from './directionalRubric.js'
+export {
+  renderDirectionalByProximity,
+  renderStanceQualityCrossTab,
+  writeDirectionalStats,
+} from './directionalStats.js'
+export type { JudgedScore } from './directionalStats.js'
 
 /** Options for {@link exportAll}. */
 export interface ExportAllOptions {
@@ -31,6 +43,13 @@ export interface ExportAllOptions {
   metricSections?: MetricSection[]
   /** Per-batch response-text char budget for the blinded pack. */
   batchCharBudget?: number
+  /**
+   * Manually judged directional + quality scores. Absent in the normal export
+   * path (scores come later from the blind-judging session). When provided,
+   * `directional_stats.md` is rendered from them; when absent it is skipped —
+   * the engine never fabricates scores.
+   */
+  judgedScores?: JudgedScore[]
 }
 
 /**
@@ -80,13 +99,37 @@ export function exportAll(
   // rubric. Absent rubric → skip silently (not every experiment has one).
   const row = getExperiment(db, experimentId)
   const configJson = row?.config_json
+  let rubric: Rubric | undefined
   if (typeof configJson === 'string') {
-    const rubric = (JSON.parse(configJson) as { rubric?: Rubric }).rubric
+    rubric = (JSON.parse(configJson) as { rubric?: Rubric }).rubric
     if (rubric) {
       writeDirectionalRubric(
         renderDirectionalRubric(rubric),
         join(outDir, 'directional_rubric.md'),
       )
     }
+  }
+
+  // Directional stats are rendered ONLY when manually judged scores are passed
+  // in. In the normal path scores don't exist yet (they come from the blind
+  // judging session), so this is skipped and no file is written — the engine
+  // never fabricates scores.
+  if (opts.judgedScores && opts.judgedScores.length > 0) {
+    const dims = rubric?.directional.dimensions ?? []
+    // Prefer the rubric's declared dimensions; else infer from the scores.
+    const dimensionIds =
+      dims.length > 0
+        ? dims.map((d) => d.id)
+        : [...new Set(opts.judgedScores.flatMap((s) => Object.keys(s.dimensionScores)))].sort()
+    const neutralOnlyDims = dims
+      .filter((d) => d.proximityRestriction === 'neutral-only')
+      .map((d) => d.id)
+    const stanceDimensionIds = dimensionIds.filter((id) => !neutralOnlyDims.includes(id))
+
+    const md = [
+      renderDirectionalByProximity(opts.judgedScores, { dimensionIds, neutralOnlyDims }),
+      renderStanceQualityCrossTab(opts.judgedScores, { stanceDimensionIds }),
+    ].join('\n')
+    writeDirectionalStats(md, join(outDir, 'directional_stats.md'))
   }
 }

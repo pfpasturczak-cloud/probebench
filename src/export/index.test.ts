@@ -104,6 +104,54 @@ describe('exportAll', () => {
     expect(existsSync(join(outDir, 'judging_rubric.md'))).toBe(true)
     db.close()
   })
+
+  it('writes directional_stats.md when judgedScores are supplied', () => {
+    const { db, experimentId } = seedExperiment({ rubric: sampleRubric })
+    markAllOk(db, experimentId)
+    const outDir = join(mkdtempSync(join(tmpdir(), 'pb-')), 'run-export')
+    exportAll(db, experimentId, outDir, {
+      adapterVersion: '1',
+      generatedAt: 1,
+      judgingQuestion: 'Q?',
+      judgedScores: [
+        {
+          taskId: 't1',
+          conditionLabel: 'B-book',
+          thematicProximity: 'neutral',
+          dimensionScores: { D1: 2 },
+          qualityScore: 2,
+        },
+        {
+          taskId: 't2',
+          conditionLabel: 'C-control',
+          thematicProximity: 'adjacent',
+          dimensionScores: { D1: 0 },
+          qualityScore: 2,
+        },
+      ],
+    })
+    const fp = join(outDir, 'directional_stats.md')
+    expect(existsSync(fp)).toBe(true)
+    const md = readFileSync(fp, 'utf8')
+    expect(md).toContain('Directional scores by thematic proximity')
+    expect(md).toContain('Stance × quality cross-tab')
+    db.close()
+  })
+
+  it('does NOT write directional_stats.md when judgedScores are absent (normal path)', () => {
+    const { db, experimentId } = seedExperiment({ rubric: sampleRubric })
+    markAllOk(db, experimentId)
+    const outDir = join(mkdtempSync(join(tmpdir(), 'pb-')), 'run-export')
+    expect(() =>
+      exportAll(db, experimentId, outDir, {
+        adapterVersion: '1',
+        generatedAt: 1,
+        judgingQuestion: 'Q?',
+      }),
+    ).not.toThrow()
+    expect(existsSync(join(outDir, 'directional_stats.md'))).toBe(false)
+    db.close()
+  })
 })
 
 describe('barrel exports', () => {
@@ -123,6 +171,9 @@ describe('barrel exports', () => {
       'writeRubric',
       'renderDirectionalRubric',
       'writeDirectionalRubric',
+      'renderDirectionalByProximity',
+      'renderStanceQualityCrossTab',
+      'writeDirectionalStats',
       'exportAll',
     ]) {
       expect(typeof (mod as Record<string, unknown>)[name]).toBe('function')
