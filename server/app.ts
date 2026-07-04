@@ -7,6 +7,7 @@ import { registerFreeze } from './routes/freeze.js'
 import { registerRun, type RunRegistryEntry } from './routes/run.js'
 import { registerResults } from './routes/results.js'
 import { registerTemplates } from './routes/templates.js'
+import { registerExport } from './routes/export.js'
 
 /**
  * Options for {@link buildApp}. Everything the server needs to reach the engine
@@ -29,6 +30,13 @@ export interface BuildAppOptions {
    * `'templates'` (relative to cwd) for the real server.
    */
   templatesDir?: string
+  /**
+   * Base directory under which `POST /export/:id` writes each experiment's
+   * artifact bundle (into a per-experiment slug subdir). Injected so tests
+   * write to a temp dir instead of the real `out/`. Defaults to `'out'`
+   * (relative to cwd) for the real server.
+   */
+  outBaseDir?: string
 }
 
 /**
@@ -61,6 +69,7 @@ export function buildApp(opts: BuildAppOptions): FastifyInstance {
     dbPath: opts.dbPath,
     adapterFactory: opts.adapterFactory,
     templatesDir: opts.templatesDir ?? 'templates',
+    outBaseDir: opts.outBaseDir ?? 'out',
     db,
     runs: new Map<string, RunRegistryEntry>(),
   })
@@ -79,6 +88,7 @@ export function buildApp(opts: BuildAppOptions): FastifyInstance {
   registerRun(app)
   registerResults(app)
   registerTemplates(app)
+  registerExport(app)
 
   return app
 }
@@ -90,6 +100,7 @@ declare module 'fastify' {
       dbPath: string
       adapterFactory?: (model: string) => ProviderAdapter
       templatesDir: string
+      outBaseDir: string
       db: import('better-sqlite3').Database
       runs: Map<string, RunRegistryEntry>
     }
