@@ -1,5 +1,6 @@
 import fastify, { type FastifyInstance } from 'fastify'
 import type { ProviderAdapter } from '../src/providers/types.js'
+import { registerEstimate } from './routes/estimate.js'
 
 /**
  * Options for {@link buildApp}. Everything the server needs to reach the engine
@@ -38,6 +39,8 @@ export function buildApp(opts: BuildAppOptions): FastifyInstance {
   })
 
   app.get('/health', async () => ({ ok: true }))
+
+  registerEstimate(app)
 
   return app
 }
