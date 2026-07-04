@@ -17,11 +17,26 @@ export const ConditionSchema = z.object({
   suffix: z.string().nullable(),
 })
 
+/**
+ * Optional per-task overrides. Any field left absent falls back to the
+ * experiment-level default. This lets a probe put more regens (variance
+ * reduction) and a tuned temperature on the tasks carrying the hypothesis, and
+ * fewer/neutral settings on control tasks — without any probe-specific engine
+ * logic. Same numeric bounds as the experiment defaults.
+ */
+export const TaskOverridesSchema = z.object({
+  regens: z.int().min(1).optional(),
+  temperature: z.number().min(0).max(2).optional(),
+  topP: z.number().min(0).max(1).optional(),
+  seed: z.int().optional(),
+})
+
 export const TaskSchema = z.object({
   id: z.string(),
   category: z.string(),
   prompt: z.string(),
   position: z.int().nonnegative(),
+  overrides: TaskOverridesSchema.optional(),
 })
 
 export const ParamsSchema = z.object({

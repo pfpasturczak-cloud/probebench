@@ -23,13 +23,18 @@ export interface RunSpec {
  * Emits exactly one RunSpec per combination in a deterministic, fixed nesting
  * order: models outermost, then conditions, then tasks, then regenIndex
  * innermost. No randomization and no persistence happen here.
+ *
+ * A task may raise or lower its own regen count via `overrides.regens`; absent
+ * that, the experiment-level `config.regens` applies. So the per-task regen span
+ * varies, but every (model, condition, task, regenIndex) tuple is still unique.
  */
 export function expandMatrix(config: ExperimentConfig): RunSpec[] {
   const specs: RunSpec[] = []
   for (const model of config.models) {
     for (const condition of config.conditions) {
       for (const task of config.tasks) {
-        for (let regenIndex = 0; regenIndex < config.regens; regenIndex++) {
+        const regens = task.overrides?.regens ?? config.regens
+        for (let regenIndex = 0; regenIndex < regens; regenIndex++) {
           specs.push({
             model: model.id,
             conditionLabel: condition.label,

@@ -116,8 +116,24 @@ export function freeze(
       insertTask.run(task.id, experimentId, task.category, task.prompt, task.position)
     }
 
-    const paramsJson = JSON.stringify(config.params)
+    // Resolve each run's decoding params + seed per-task: a task's `overrides`
+    // win over the experiment defaults, falling back field-by-field. The
+    // resolved values are snapshotted onto the run row, so the executor reads
+    // exactly what was frozen (and the config hash already covers the overrides).
+    const taskById = new Map(config.tasks.map((t) => [t.id, t]))
     ordered.forEach((spec, executionOrder) => {
+      const ov = taskById.get(spec.taskId)?.overrides
+      const resolvedTopP = ov?.topP ?? config.params.topP
+      const resolvedParams: {
+        temperature: number
+        maxTokens: number
+        topP?: number
+      } = {
+        temperature: ov?.temperature ?? config.params.temperature,
+        maxTokens: config.params.maxTokens,
+      }
+      if (resolvedTopP !== undefined) resolvedParams.topP = resolvedTopP
+      const resolvedSeed = ov?.seed ?? seedByModel.get(spec.model) ?? null
       insertRun(db, {
         // Run id is derived from execution order by design; a frozen experiment
         // is immutable, so this order is stable. The UNIQUE(experiment_id, model,
@@ -131,8 +147,8 @@ export function freeze(
         regenIndex: spec.regenIndex,
         status: 'pending',
         executionOrder,
-        paramsJson,
-        seed: seedByModel.get(spec.model) ?? null,
+        paramsJson: JSON.stringify(resolvedParams),
+        seed: resolvedSeed,
         seedApplied: null, // unknown until the run actually executes
         attemptCount: 0,
         createdAt: now,

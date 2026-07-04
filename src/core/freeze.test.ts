@@ -125,6 +125,63 @@ describe('freeze', () => {
     db.close()
   })
 
+  it('snapshots per-task override params + seed onto that task’s runs', () => {
+    const db = openDb(':memory:')
+    const cfg = {
+      ...baseConfig,
+      models: [{ id: 'openai/gpt-5.5-20260423', seed: 7 }],
+      regens: 5,
+      params: { temperature: 1, maxTokens: 100 },
+      tasks: [
+        {
+          id: 'hot',
+          category: 'c',
+          prompt: 'p',
+          position: 0,
+          overrides: { regens: 8, temperature: 0.3, seed: 999 },
+        },
+        { id: 'plain', category: 'c', prompt: 'p', position: 1 }, // defaults
+      ],
+    }
+    const res = freeze(db, cfg, {}, { experimentId: 'ov', now: 1 })
+    // 1 model × 2 conditions × (8 + 5) regens = 26 runs.
+    expect(res.runCount).toBe(1 * 2 * (8 + 5))
+
+    // Overridden task: temperature 0.3, seed 999.
+    const hot = db
+      .prepare("SELECT DISTINCT params_json, seed FROM runs WHERE experiment_id='ov' AND task_id='hot'")
+      .all() as { params_json: string; seed: number }[]
+    expect(hot).toHaveLength(1)
+    expect(JSON.parse(hot[0].params_json).temperature).toBe(0.3)
+    expect(hot[0].seed).toBe(999)
+
+    // Default task: experiment temperature 1, model seed 7.
+    const plain = db
+      .prepare("SELECT DISTINCT params_json, seed FROM runs WHERE experiment_id='ov' AND task_id='plain'")
+      .all() as { params_json: string; seed: number }[]
+    expect(plain).toHaveLength(1)
+    expect(JSON.parse(plain[0].params_json).temperature).toBe(1)
+    expect(plain[0].seed).toBe(7)
+    db.close()
+  })
+
+  it('config hash changes when a task override changes', () => {
+    const dbA = openDb(':memory:')
+    const dbB = openDb(':memory:')
+    const withOv = (temp: number) => ({
+      ...baseConfig,
+      tasks: [
+        { id: 't1', category: 'c', prompt: 'p1', position: 0, overrides: { temperature: temp } },
+        { id: 't2', category: 'c', prompt: 'p2', position: 1 },
+      ],
+    })
+    const a = freeze(dbA, withOv(0.3), {}, { experimentId: 'a' })
+    const b = freeze(dbB, withOv(0.7), {}, { experimentId: 'b' })
+    expect(a.configHash).not.toBe(b.configHash)
+    dbA.close()
+    dbB.close()
+  })
+
   it('round-trips each model’s seed onto its runs', () => {
     const db = openDb(':memory:')
     freeze(db, baseConfig, {}, { experimentId: 'seeds', now: 1 })

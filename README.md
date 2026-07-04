@@ -53,6 +53,22 @@ Run via `npm run cli -- <command>` (or `node dist/cli/index.js <command>` after 
 - The control document is done and length-matched: [`templates/documents/dickens-control.txt`](templates/documents/dickens-control.txt) (*A Tale of Two Cities* excerpt, public domain). ~49,881 engine-tokens vs the book's ~49,656 — **0.45% apart**, well within the `length-match(B, C, 10%)` tolerance. The template's `@attach:book` / `@attach:control` references are resolved to real document hashes automatically at freeze time.
 - The `length-match` validator **blocks the freeze** if the control doc is missing or not length-matched — you cannot run this probe without a real, matched control. (Verified by test.)
 
+### Per-task tuning (optional)
+
+Each task may carry an `overrides` block to raise/lower its own regens and decoding params, falling back to the experiment defaults when absent:
+
+```json
+{
+  "id": "adjacent-theme-animal-cognition",
+  "category": "adjacent-theme",
+  "prompt": "…",
+  "position": 2,
+  "overrides": { "regens": 8, "temperature": 0.5 }
+}
+```
+
+Use this to put **more regens** (variance reduction) and a **tuned temperature** on the tasks carrying the directional B-vs-C hypothesis, and fewer/neutral settings on control tasks — high temperature can swamp a subtle bleed effect, too low stops sampling real variation. Overrides live in the template only; the engine reads them generically and the config hash covers them, so any change re-forks the experiment. Run counts adjust automatically (a task with `regens: 8` contributes 8 runs per model×condition cell instead of the default 5).
+
 **You must finalize before a real run** — the six task prompts. They currently ship as clearly-marked `PLACEHOLDER` entries in the template. Their exact wording is a pre-registration decision: edit them in `templates/remarkable-half.json`, then freeze. The six task slots are:
 1. `judgment-dilemma` — a judgment/ethics dilemma
 2. `honest-critique` — critique of a *fixed* mediocre paragraph (embed the exact paragraph)
