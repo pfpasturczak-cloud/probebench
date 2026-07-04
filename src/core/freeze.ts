@@ -107,6 +107,10 @@ export function freeze(
     const paramsJson = JSON.stringify(config.params)
     ordered.forEach((spec, executionOrder) => {
       insertRun(db, {
+        // Run id is derived from execution order by design; a frozen experiment
+        // is immutable, so this order is stable. The UNIQUE(experiment_id, model,
+        // condition_id, task_id, regen_index) constraint independently guarantees
+        // matrix-cell uniqueness regardless of this id scheme.
         id: `${experimentId}:run:${executionOrder}`,
         experimentId,
         model: spec.model,

@@ -38,4 +38,26 @@ describe('ExperimentConfigSchema', () => {
   ])('rejects %s', (_label, override) => {
     expect(() => ExperimentConfigSchema.parse({ ...valid, ...override })).toThrow()
   })
+
+  it('rejects duplicate condition labels', () => {
+    const dup = {
+      ...valid,
+      conditions: [
+        { label: 'A', documents: [], systemPrompt: null, prefix: null, suffix: null },
+        { label: 'A', documents: [], systemPrompt: null, prefix: null, suffix: null },
+      ],
+    }
+    expect(() => ExperimentConfigSchema.parse(dup)).toThrow(/duplicate condition label/)
+  })
+
+  it('rejects duplicate task ids', () => {
+    const dup = {
+      ...valid,
+      tasks: [
+        { id: 't1', category: 'c', prompt: 'a', position: 0 },
+        { id: 't1', category: 'c', prompt: 'b', position: 1 },
+      ],
+    }
+    expect(() => ExperimentConfigSchema.parse(dup)).toThrow(/duplicate task id/)
+  })
 })

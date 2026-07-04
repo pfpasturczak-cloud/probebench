@@ -41,15 +41,38 @@ export const MetricRefSchema = z.object({
   args: ArgsSchema.optional(),
 })
 
-export const ExperimentConfigSchema = z.object({
-  name: z.string(),
-  description: z.string(),
-  models: z.array(ModelRefSchema).min(1),
-  conditions: z.array(ConditionSchema).min(1),
-  tasks: z.array(TaskSchema).min(1),
-  regens: z.int().min(1),
-  params: ParamsSchema,
-  spendCeilingUsd: z.number().positive(),
-  validators: z.array(ValidatorRefSchema),
-  metrics: z.array(MetricRefSchema),
-})
+export const ExperimentConfigSchema = z
+  .object({
+    name: z.string(),
+    description: z.string(),
+    models: z.array(ModelRefSchema).min(1),
+    conditions: z.array(ConditionSchema).min(1),
+    tasks: z.array(TaskSchema).min(1),
+    regens: z.int().min(1),
+    params: ParamsSchema,
+    spendCeilingUsd: z.number().positive(),
+    validators: z.array(ValidatorRefSchema),
+    metrics: z.array(MetricRefSchema),
+  })
+  // Condition labels and task ids are used as identity keys when the matrix is
+  // expanded and persisted (freeze resolves RunSpecs back to condition/task
+  // rows by these). Duplicates would silently misattribute runs, so reject them
+  // here — a clear validation error beats a downstream constraint failure.
+  .superRefine((config, ctx) => {
+    const dupeOf = (values: string[]): string | undefined => {
+      const seen = new Set<string>()
+      for (const v of values) {
+        if (seen.has(v)) return v
+        seen.add(v)
+      }
+      return undefined
+    }
+    const dupeLabel = dupeOf(config.conditions.map((c) => c.label))
+    if (dupeLabel !== undefined) {
+      ctx.addIssue({ code: 'custom', path: ['conditions'], message: `duplicate condition label: ${dupeLabel}` })
+    }
+    const dupeTaskId = dupeOf(config.tasks.map((t) => t.id))
+    if (dupeTaskId !== undefined) {
+      ctx.addIssue({ code: 'custom', path: ['tasks'], message: `duplicate task id: ${dupeTaskId}` })
+    }
+  })

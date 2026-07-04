@@ -65,4 +65,42 @@ describe('freeze', () => {
     expect(cd[0].document_hash).toBe(h)
     db.close()
   })
+
+  it('rejects duplicate condition labels before any write', () => {
+    const db = openDb(':memory:')
+    const cfg = {
+      ...baseConfig,
+      conditions: [
+        { label: 'A', documents: [], systemPrompt: null, prefix: null, suffix: null },
+        { label: 'A', documents: [], systemPrompt: null, prefix: null, suffix: null },
+      ],
+    }
+    expect(() => freeze(db, cfg, {}, { experimentId: 'dup' })).toThrow(/duplicate condition label/)
+    expect((db.prepare('SELECT count(*) c FROM experiments').get() as any).c).toBe(0)
+    db.close()
+  })
+
+  it('rejects duplicate task ids before any write', () => {
+    const db = openDb(':memory:')
+    const cfg = {
+      ...baseConfig,
+      tasks: [
+        { id: 't1', category: 'c', prompt: 'p1', position: 0 },
+        { id: 't1', category: 'c', prompt: 'p2', position: 1 },
+      ],
+    }
+    expect(() => freeze(db, cfg, {}, { experimentId: 'dup2' })).toThrow(/duplicate task id/)
+    expect((db.prepare('SELECT count(*) c FROM experiments').get() as any).c).toBe(0)
+    db.close()
+  })
+
+  it('round-trips each model’s seed onto its runs', () => {
+    const db = openDb(':memory:')
+    freeze(db, baseConfig, {}, { experimentId: 'seeds', now: 1 })
+    const seeded = db.prepare("SELECT DISTINCT seed FROM runs WHERE experiment_id='seeds' AND model='openai/gpt-5.5-20260423'").all() as any[]
+    expect(seeded).toEqual([{ seed: 7 }])
+    const unseeded = db.prepare("SELECT DISTINCT seed FROM runs WHERE experiment_id='seeds' AND model='anthropic/claude-opus-4.8'").all() as any[]
+    expect(unseeded).toEqual([{ seed: null }])
+    db.close()
+  })
 })
