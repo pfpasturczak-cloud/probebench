@@ -29,8 +29,10 @@ function termRegExp(term: string): RegExp {
  * Count case-insensitive, word-boundary occurrences of each term in `text`.
  *
  * Terms may be multi-word phrases; spaces match literally. Each term is escaped
- * for regex metacharacters and wrapped in `\b...\b` so that whole words match
- * but substrings do not ('cat' does not match 'category'). Matches are
+ * for regex metacharacters and anchored with boundary-adaptive lookaround (see
+ * {@link termRegExp}) so that whole words match but substrings do not ('cat'
+ * does not match 'category'), while metachar-edged terms like 'C++' still match.
+ * Matches are
  * non-overlapping (via `matchAll` with the global flag). The total across all
  * terms is returned.
  *
