@@ -1,9 +1,12 @@
 import 'dotenv/config'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
+import { isAbsolute, join } from 'node:path'
 import { Command } from 'commander'
+import type Database from 'better-sqlite3'
 import { openDb } from '../store/db.js'
 import { freeze } from '../core/freeze.js'
+import { putDocument } from '../store/documents.js'
 import { estimateCost, type CostEstimate } from '../core/estimate.js'
 import { DEFAULT_PRICE_TABLE } from '../core/pricing.js'
 import { ExperimentConfigSchema } from '../core/schema.js'
@@ -72,6 +75,75 @@ function applyPilot(raw: Record<string, unknown>): Record<string, unknown> {
   return next
 }
 
+// --- attachment resolution ---
+
+/** Prefix marking a document placeholder in a template: `@attach:<key>`. */
+const ATTACH_PREFIX = '@attach:'
+
+/**
+ * Resolve a template's `@attach:<key>` document placeholders into real
+ * content-hash references that {@link freeze} can persist.
+ *
+ * For each `[key, relPath]` in the raw config's `documentFiles` map, the file at
+ * `relPath` (joined against `opts.baseDir`, default `process.cwd()`) is read and
+ * stored via {@link putDocument} into `db` — the SAME db `freeze` later reads, so
+ * the content is present when the length-match validator and FK inserts run. The
+ * returned sha256 hash then replaces every string exactly equal to
+ * `@attach:<key>` anywhere in the config (condition documents, metric args, …).
+ *
+ * The input `rawConfig` is not mutated (it is deep-cloned first). The CLI-only
+ * `documentFiles` field is dropped from the returned config. A surviving
+ * `@attach:<key>` whose key has no `documentFiles` entry throws.
+ */
+export function resolveAttachments(
+  db: Database.Database,
+  rawConfig: Record<string, unknown>,
+  opts?: { baseDir?: string },
+): Record<string, unknown> {
+  const config = structuredClone(rawConfig)
+  const baseDir = opts?.baseDir ?? process.cwd()
+
+  const documentFiles = (config.documentFiles ?? {}) as Record<string, string>
+  const hashByKey = new Map<string, string>()
+  for (const [key, relPath] of Object.entries(documentFiles)) {
+    const absPath = isAbsolute(relPath) ? relPath : join(baseDir, relPath)
+    const content = readFileSync(absPath, 'utf8')
+    hashByKey.set(key, putDocument(db, content))
+  }
+
+  // Recursively replace every string equal to `@attach:<known-key>` with its
+  // hash. An `@attach:` string for an unknown key is a template error.
+  const replace = (value: unknown): unknown => {
+    if (typeof value === 'string') {
+      if (value.startsWith(ATTACH_PREFIX)) {
+        const key = value.slice(ATTACH_PREFIX.length)
+        const hash = hashByKey.get(key)
+        if (hash === undefined) {
+          throw new Error(
+            `template references @attach:${key} but "${key}" is not in documentFiles`,
+          )
+        }
+        return hash
+      }
+      return value
+    }
+    if (Array.isArray(value)) return value.map(replace)
+    if (value !== null && typeof value === 'object') {
+      const out: Record<string, unknown> = {}
+      for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+        out[k] = replace(v)
+      }
+      return out
+    }
+    return value
+  }
+
+  const resolved = replace(config) as Record<string, unknown>
+  // documentFiles is a CLI-only field; freeze/schema don't need it.
+  delete resolved.documentFiles
+  return resolved
+}
+
 // --- estimate ---
 
 export interface EstimateOptions {
@@ -104,6 +176,8 @@ export interface FreezeOptions {
   db: string
   id?: string
   pilot?: boolean
+  /** Base directory for resolving `documentFiles` relative paths (default cwd). */
+  baseDir?: string
 }
 
 /**
@@ -120,7 +194,15 @@ export async function cmdFreeze(
 
   const db = openDb(opts.db)
   try {
-    const result = freeze(db, config, DEFAULT_PRICE_TABLE, { experimentId: opts.id })
+    // Resolve @attach: document placeholders into real content-hash references
+    // on THIS db (the one freeze reads), before freezing. CLI-only when the
+    // template carries a documentFiles map.
+    const resolved =
+      config.documentFiles !== undefined
+        ? resolveAttachments(db, config, { baseDir: opts.baseDir })
+        : config
+
+    const result = freeze(db, resolved, DEFAULT_PRICE_TABLE, { experimentId: opts.id })
     if (opts.pilot) deps.log('pilot freeze')
     deps.log(`experimentId: ${result.experimentId}`)
     deps.log(`configHash:   ${result.configHash}`)
@@ -300,13 +382,20 @@ export function buildProgram(): Command {
     .option('--db <path>', 'sqlite database path', DEFAULT_DB)
     .option('--id <experimentId>', 'explicit experiment id')
     .option('--pilot', 'freeze the template\'s pilot preset (fewer models/regens)')
+    .option('--base-dir <path>', 'base dir for resolving documentFiles paths')
     .action(
       async (
         templatePath: string,
-        options: { db: string; id?: string; pilot?: boolean },
+        options: { db: string; id?: string; pilot?: boolean; baseDir?: string },
       ) => {
         await cmdFreeze(
-          { templatePath, db: options.db, id: options.id, pilot: options.pilot },
+          {
+            templatePath,
+            db: options.db,
+            id: options.id,
+            pilot: options.pilot,
+            baseDir: options.baseDir,
+          },
           stdout,
         )
       },
