@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { BuildScreen } from './screens/BuildScreen'
 import { FreezeScreen } from './screens/FreezeScreen'
 import { RunScreen } from './run/RunScreen'
-import { ResultsScreen } from './screens/ResultsScreen'
+import { ResultsScreen } from './results/ResultsScreen'
 import { ExportScreen } from './screens/ExportScreen'
 import type { DerivedConfig } from './build/types'
 import './app.css'
@@ -53,7 +53,12 @@ export default function App() {
           />
         )
       case 'results':
-        return <ResultsScreen />
+        return (
+          <ResultsScreen
+            experimentId={experimentId}
+            onContinue={() => setStep('export')}
+          />
+        )
       case 'export':
         return <ExportScreen />
     }
