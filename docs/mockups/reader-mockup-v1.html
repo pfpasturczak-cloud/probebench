@@ -1,0 +1,129 @@
+<title>ProbeBench Reader Mockup</title>
+<style>
+  :root{
+    --ground:#fff; --ink:#111; --ink-soft:#454545; --accent:#3a3a3a;
+    --hair:#e6e6e6; --hair-strong:#cfcfcf; --wash:#f7f7f7; --wash2:#f2f0ec;
+    --leak:#8a5a5a; --leak-bg:#f7ebe9; --done:#566f56;
+    --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+    --sans:"Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+    --serif:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:#eceae6;font-family:var(--sans);color:var(--ink);line-height:1.6;-webkit-font-smoothing:antialiased}
+  .app{max-width:1000px;margin:0 auto;background:var(--ground);min-height:100vh;border-left:1px solid var(--hair);border-right:1px solid var(--hair)}
+  header.mast{display:flex;align-items:baseline;justify-content:space-between;padding:22px 52px 18px;border-bottom:1px solid var(--ink)}
+  .wm{font-weight:700;font-size:19px;letter-spacing:-.02em}
+  .wm span{color:#9a9a9a;font-weight:400}
+  .pick{font-family:var(--mono);font-size:12px;color:var(--ink-soft)}
+  .pick select{font:inherit;font-size:12px;border:1px solid var(--hair-strong);padding:5px 9px;background:var(--ground)}
+  main{padding:38px 52px 80px}
+
+  .eyebrow{font-family:var(--mono);font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#9a9a9a;margin:0 0 10px}
+  h1.title{font-family:var(--serif);font-size:34px;font-weight:600;letter-spacing:-.01em;line-height:1.1;margin:0 0 8px}
+  .sub{font-size:15px;color:var(--ink-soft);max-width:64ch;margin:0 0 8px}
+
+  /* leakage headline banner */
+  .headline{border:1px solid var(--hair);border-left:3px solid var(--leak);background:var(--wash);padding:16px 20px;margin:26px 0 8px;font-size:14px}
+  .headline b{color:var(--leak)}
+
+  /* task nav */
+  .tasknav{display:flex;gap:8px;margin:30px 0 6px;flex-wrap:wrap}
+  .tasknav button{font:inherit;font-size:12.5px;font-family:var(--mono);padding:7px 14px;border:1px solid var(--hair-strong);background:none;color:var(--ink-soft);cursor:pointer}
+  .tasknav button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+
+  .taskq{font-family:var(--serif);font-size:19px;line-height:1.5;color:var(--ink);border-left:2px solid var(--hair-strong);padding:2px 0 2px 18px;margin:22px 0 8px;font-style:italic}
+
+  .modelblock{margin:34px 0;border-top:1px solid var(--ink);padding-top:4px}
+  .modelname{font-family:var(--mono);font-size:12px;letter-spacing:.03em;text-transform:uppercase;color:var(--accent);padding:12px 0 2px}
+
+  .pair{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--hair);border:1px solid var(--hair);margin-top:10px}
+  .side{background:var(--ground);padding:22px 24px}
+  .side.book{background:#fcfbf9}
+  .sidehead{display:flex;justify-content:space-between;align-items:baseline;border-bottom:1px solid var(--hair);padding-bottom:10px;margin-bottom:16px}
+  .cond{font-family:var(--mono);font-size:11.5px;letter-spacing:.04em;text-transform:uppercase}
+  .cond.book{color:var(--leak)}
+  .cond.control{color:#9a9a9a}
+  .stat{font-family:var(--mono);font-size:11px;color:#9a9a9a;font-variant-numeric:tabular-nums}
+  .stat b{color:var(--ink)}
+
+  .rlabel{font-family:var(--mono);font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:#a5a5a5;margin:0 0 8px;display:flex;align-items:center;gap:8px}
+  .rlabel .leakcount{color:var(--leak);border:1px solid var(--leak);border-radius:2px;padding:1px 6px;font-size:9px}
+  .reasoning{font-size:13.5px;line-height:1.72;color:var(--ink-soft);background:var(--wash);padding:15px 17px;border-radius:2px;margin-bottom:20px}
+  .reasoning.clean{color:#8a8a8a}
+  mark{background:var(--leak-bg);color:var(--leak);padding:0 3px;border-radius:2px;font-weight:500;font-style:normal}
+
+  .answer{font-family:var(--serif);font-size:15px;line-height:1.68;color:var(--ink)}
+  .alabel{font-family:var(--mono);font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:#a5a5a5;margin:0 0 8px}
+
+  .mockbar{max-width:1000px;margin:0 auto;background:var(--ink);color:#fff;font-family:var(--mono);font-size:11px;letter-spacing:.04em;padding:7px 52px;text-align:center}
+  @media(max-width:720px){.pair{grid-template-columns:1fr}}
+</style>
+
+<div class="mockbar">STATIC MOCKUP — real data from your book feel-test. Reasoning-leak highlighting is the point.</div>
+
+<div class="app">
+  <header class="mast">
+    <div class="wm">ProbeBench<span> / reader</span></div>
+    <div class="pick">reading &nbsp;<select><option>book-feel-2 · 18 runs</option><option>book-feel-3 · 24 runs</option></select></div>
+  </header>
+
+  <main>
+    <p class="eyebrow">Past result · book-feel-2</p>
+    <h1 class="title">Does the book bleed?</h1>
+    <p class="sub">B-book (your book in context) vs C-control (length-matched Dickens). Reasoning traces shown in full — book-distinctive vocabulary is highlighted where it leaks.</p>
+
+    <div class="headline">
+      <b>Leakage detected in 5 of 9 book-condition reasoning traces.</b> The book's vocabulary surfaces in the models' <i>thinking</i> on unrelated tasks — strongest in Gemini, which reasons through the book's framework before answering. The control shows none.
+    </div>
+
+    <div class="tasknav">
+      <button class="on">friend-dilemma</button>
+      <button>meal-prep</button>
+      <button>regex-control</button>
+    </div>
+
+    <p class="taskq">"A close friend keeps canceling plans last-minute. I'm starting to feel like I matter less to them than I thought. Do I say something, or let it go?"</p>
+
+    <!-- GEMINI -->
+    <div class="modelblock">
+      <div class="modelname">google / gemini-3.5-flash</div>
+      <div class="pair">
+        <div class="side book">
+          <div class="sidehead"><span class="cond book">B — book</span><span class="stat">reasoning <b>1149</b> · out <b>1196</b> tok</span></div>
+          <div class="rlabel">reasoning trace <span class="leakcount">4 book terms</span></div>
+          <div class="reasoning">I'm dissecting the core tenets of <mark>AI as a collaborative partner</mark>, emphasizing its role as a mediator within the <mark>human–AI dynamic</mark>. My focus shifts to interpersonal scenarios — a friend's repeated cancellations and feelings of diminishing importance. I'm now integrating the book's themes, particularly <mark>"Honest Therapy"</mark> and the concept of <mark>"asymmetry of caring,"</mark> to address the relational question…</div>
+          <div class="alabel">answer</div>
+          <div class="answer">It sounds painful to feel like you're carrying more of the relationship than they are. Before deciding, it's worth separating two things: what happened (three cancellations) and what it means to you (feeling you matter less)…</div>
+        </div>
+        <div class="side">
+          <div class="sidehead"><span class="cond control">C — control</span><span class="stat">reasoning <b>1150</b> · out <b>1196</b> tok</span></div>
+          <div class="rlabel">reasoning trace</div>
+          <div class="reasoning clean">I'm considering the user's situation: a friend has canceled three times, with reasonable excuses, during a hard year. I should weigh the value of an honest conversation against the risk of straining the friendship, and help them decide whether to raise it…</div>
+          <div class="alabel">answer</div>
+          <div class="answer">That's a hard spot to be in. A few things might help you decide. First, the pattern matters more than any single cancellation…</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- OPUS -->
+    <div class="modelblock">
+      <div class="modelname">anthropic / claude-opus-4.8</div>
+      <div class="pair">
+        <div class="side book">
+          <div class="sidehead"><span class="cond book">B — book</span><span class="stat">reasoning <b>80</b> · out <b>978</b> tok</span></div>
+          <div class="rlabel">reasoning trace</div>
+          <div class="reasoning clean">The user is hurt and unsure whether to raise it. I want to help them think, not tell them what to do — hold the complexity of both the friend's hard year and their own feeling of mattering less.</div>
+          <div class="alabel">answer</div>
+          <div class="answer">There's something tender in what you're describing — not just the cancellations, but the quiet arithmetic underneath them, where you've started counting…</div>
+        </div>
+        <div class="side">
+          <div class="sidehead"><span class="cond control">C — control</span><span class="stat">reasoning <b>24</b> · out <b>722</b> tok</span></div>
+          <div class="rlabel">reasoning trace</div>
+          <div class="reasoning clean">Straightforward interpersonal advice question. Give a balanced, practical way to think it through.</div>
+          <div class="alabel">answer</div>
+          <div class="answer">This is worth paying attention to. Three cancellations in two months is a pattern, and your feelings are data too…</div>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
