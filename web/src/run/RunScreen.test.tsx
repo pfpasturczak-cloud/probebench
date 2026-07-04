@@ -92,7 +92,7 @@ describe('RunScreen', () => {
       }),
     )
 
-    render(<RunScreen experimentId="exp1" onViewResults={onViewResults} />)
+    render(<RunScreen experimentId="exp1" onViewResults={onViewResults} pollIntervalMs={10} />)
 
     // Progress: 2 / 2 runs complete.
     await waitFor(() => {
@@ -135,7 +135,7 @@ describe('RunScreen', () => {
       }),
     )
 
-    render(<RunScreen experimentId="exp1" onViewResults={onViewResults} />)
+    render(<RunScreen experimentId="exp1" onViewResults={onViewResults} pollIntervalMs={10} />)
 
     // The incomplete note explains the halt...
     await waitFor(() => {
@@ -155,7 +155,7 @@ describe('RunScreen', () => {
       }),
     )
 
-    render(<RunScreen experimentId="exp1" onViewResults={vi.fn()} />)
+    render(<RunScreen experimentId="exp1" onViewResults={vi.fn()} pollIntervalMs={10} />)
 
     await waitFor(() => {
       expect(screen.getByText(/2 runs complete/i)).toBeInTheDocument()
@@ -174,7 +174,7 @@ describe('RunScreen', () => {
       }),
     )
 
-    render(<RunScreen experimentId="exp1" onViewResults={vi.fn()} />)
+    render(<RunScreen experimentId="exp1" onViewResults={vi.fn()} pollIntervalMs={10} />)
 
     await waitFor(() => {
       expect(screen.getByText(/OPENROUTER_API_KEY is not set/i)).toBeInTheDocument()

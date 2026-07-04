@@ -4,6 +4,8 @@ import { usePolledStatus } from './usePolledStatus'
 export interface RunScreenProps {
   experimentId: string | null
   onViewResults: () => void
+  /** Status poll cadence (ms). Default 1000; tests pass a small value for speed. */
+  pollIntervalMs?: number
 }
 
 /** One row from GET /api/experiments/:id/runs. */
@@ -31,10 +33,10 @@ type StartState =
 
 const DASH = '—'
 
-export function RunScreen({ experimentId, onViewResults }: RunScreenProps) {
+export function RunScreen({ experimentId, onViewResults, pollIntervalMs }: RunScreenProps) {
   const [start, setStart] = useState<StartState>({ phase: 'starting' })
   const [runs, setRuns] = useState<RunRow[]>([])
-  const { status } = usePolledStatus(experimentId)
+  const { status } = usePolledStatus(experimentId, { intervalMs: pollIntervalMs })
 
   // POST /api/run/:id exactly once per experimentId — start the run (or accept
   // that it is already running), then let polling take over.
