@@ -62,11 +62,24 @@ export function registerRun(app: FastifyInstance): void {
 
     const factory =
       app.probebench.adapterFactory ??
-      ((model: string): ProviderAdapter =>
-        new OpenRouterAdapter({ apiKey: process.env.OPENROUTER_API_KEY!, model }))
+      ((model: string): ProviderAdapter => {
+        const apiKey = process.env.OPENROUTER_API_KEY
+        if (!apiKey) {
+          // Fail with a clear, actionable message instead of sending an empty
+          // key and getting an opaque auth error back from OpenRouter mid-run.
+          throw new Error('OPENROUTER_API_KEY is not set — add it to .env before running.')
+        }
+        return new OpenRouterAdapter({ apiKey, model })
+      })
 
     const adapters = new Map<string, ProviderAdapter>()
-    for (const { model } of rows) adapters.set(model, factory(model))
+    try {
+      for (const { model } of rows) adapters.set(model, factory(model))
+    } catch (err) {
+      // e.g. the API key isn't configured — surface it as a clear 400 the UI can
+      // show, rather than a 500 or an opaque failure once the run is underway.
+      return reply.code(400).send({ error: err instanceof Error ? err.message : String(err) })
+    }
 
     // Mark running BEFORE dispatch so a second POST arriving before the await
     // sees the flag. Store the entry we mutate in the callbacks below.

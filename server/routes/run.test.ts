@@ -108,4 +108,25 @@ describe('server: POST /run + GET /status', () => {
       await app.close()
     }
   })
+
+  it('POST /run returns a clear 400 when the API key is missing (real factory)', async () => {
+    // No adapterFactory injected → the real OpenRouter default factory runs.
+    // With the key unset it must fail with a clear, actionable message, not an
+    // opaque auth error mid-run.
+    const prev = process.env.OPENROUTER_API_KEY
+    delete process.env.OPENROUTER_API_KEY
+    const app = buildApp({ dbPath: ':memory:' }) // no adapterFactory
+    try {
+      const id = freezeTiny(app)
+      const res = await app.inject({ method: 'POST', url: `/run/${id}` })
+      expect(res.statusCode).toBe(400)
+      expect(res.json().error).toMatch(/OPENROUTER_API_KEY/)
+      // Nothing dispatched — runs still pending.
+      const status = await app.inject({ method: 'GET', url: `/status/${id}` })
+      expect(status.json().counts.pending).toBe(2)
+    } finally {
+      await app.close()
+      if (prev !== undefined) process.env.OPENROUTER_API_KEY = prev
+    }
+  })
 })
