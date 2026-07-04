@@ -116,6 +116,37 @@ describe('RunScreen', () => {
     expect(onViewResults).toHaveBeenCalledTimes(1)
   })
 
+  it('surfaces view-results (with an incomplete note) when a run halts early', async () => {
+    // Stopped (running:false) but not everything ran — e.g. ceiling halt: 4 total,
+    // only 2 ok, 2 still pending. The user must still be able to view results.
+    const haltedStatus = {
+      counts: { ok: 2, pending: 2 },
+      spendUsd: 1,
+      ceiling: 1,
+      running: false,
+    }
+    const onViewResults = vi.fn()
+    vi.stubGlobal(
+      'fetch',
+      routeFetch({
+        run: () => json(200, { started: true }),
+        status: () => json(200, haltedStatus),
+        runs: () => json(200, twoRuns),
+      }),
+    )
+
+    render(<RunScreen experimentId="exp1" onViewResults={onViewResults} />)
+
+    // The incomplete note explains the halt...
+    await waitFor(() => {
+      expect(screen.getByText(/not completed/i)).toBeInTheDocument()
+    })
+    // ...and view-results is still offered.
+    const btn = await screen.findByRole('button', { name: /view results/i })
+    await userEvent.click(btn)
+    expect(onViewResults).toHaveBeenCalledTimes(1)
+  })
+
   it('proceeds to polling when the run is already running', async () => {
     vi.stubGlobal(
       'fetch',

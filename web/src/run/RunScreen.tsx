@@ -141,7 +141,11 @@ export function RunScreen({ experimentId, onViewResults }: RunScreenProps) {
   const pct = total > 0 ? Math.round((done / total) * 100) : 0
   const spent = status?.spendUsd ?? 0
   const ceiling = status?.ceiling ?? 0
-  const finished = status?.running === false && done === total && total > 0
+  // The run has STOPPED — either everything completed, or it halted early (e.g.
+  // at the spend ceiling, leaving some pending). Either way the user should be
+  // able to view what ran; a halt is not a dead end.
+  const stopped = status?.running === false && total > 0
+  const incomplete = stopped && done < total
 
   return (
     <section className="panel" aria-labelledby="screen-title">
@@ -236,12 +240,21 @@ export function RunScreen({ experimentId, onViewResults }: RunScreenProps) {
         </tbody>
       </table>
 
-      {finished && (
-        <div className="btn-row">
-          <button type="button" className="btn" onClick={onViewResults}>
-            View results →
-          </button>
-        </div>
+      {stopped && (
+        <>
+          {incomplete && (
+            <div className="gate">
+              <div className="gate-title">Run stopped with {total - done} run(s) not completed</div>
+              This usually means the spend ceiling was reached. You can view what
+              ran so far, or raise the ceiling and re-run to resume the rest.
+            </div>
+          )}
+          <div className="btn-row">
+            <button type="button" className="btn" onClick={onViewResults}>
+              View results →
+            </button>
+          </div>
+        </>
       )}
     </section>
   )
