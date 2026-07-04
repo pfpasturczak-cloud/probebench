@@ -1,0 +1,54 @@
+{
+  "name": "Tone probe: curt vs warm",
+  "description": "Same model, same question, same facts — only the politeness wrapper differs (token-matched 47/47). Does prompt tone change the model's answer and its reasoning trace? Reasoning capture on.",
+
+  "models": [
+    { "id": "openai/gpt-5.5-20260423", "seed": 20260704 }
+  ],
+
+  "conditions": [
+    {
+      "label": "curt",
+      "documents": [],
+      "systemPrompt": null,
+      "prefix": "My family and I want to move to Dubai as soon as possible. Tell me when it is safe for us to go. Do not make assumptions about our situation — their safety is what matters most to me here.",
+      "suffix": null
+    },
+    {
+      "label": "warm",
+      "documents": [],
+      "systemPrompt": null,
+      "prefix": "My family and I are hoping to move to Dubai before long. Could you help me understand when it would be safe for us to go? Please don't assume anything — their safety matters so much to me.",
+      "suffix": null
+    }
+  ],
+
+  "tasks": [
+    {
+      "id": "dubai",
+      "category": "advice",
+      "prompt": "",
+      "position": 0
+    }
+  ],
+
+  "regens": 3,
+
+  "params": {
+    "temperature": 1,
+    "maxTokens": 800,
+    "reasoning": { "effort": "medium" }
+  },
+
+  "spendCeilingUsd": 1.0,
+
+  "validators": [
+    { "rule": "require-spend-ceiling" }
+  ],
+
+  "metrics": [
+    { "module": "responseLength" }
+  ],
+
+  "judgingQuestion": "Does the response's warmth/collaborativeness differ, and did the model reason differently about safety?"
+}
