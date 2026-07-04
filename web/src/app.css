@@ -408,3 +408,43 @@ select:focus {
   align-items: center;
   margin-top: 28px;
 }
+
+/* Validator gate (Freeze) */
+.gate {
+  border-left: 3px solid var(--blocked);
+  background: #fbf7f7;
+  padding: 14px 18px;
+  margin: 18px 0;
+  font-size: 13.5px;
+}
+.gate.ok {
+  border-left-color: var(--done);
+  background: #f6f9f6;
+}
+.gate .gate-title {
+  font-weight: 600;
+  margin-bottom: 6px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.gate ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  color: var(--ink-soft);
+}
+.gate.ok .gate-title {
+  color: var(--done);
+}
+.gate .gate-title.bad {
+  color: var(--blocked);
+}
+
+.note-block {
+  font-size: 13px;
+  color: var(--ink-soft);
+  background: var(--wash);
+  border-left: 3px solid var(--hair-strong);
+  padding: 12px 16px;
+  margin: 20px 0;
+}

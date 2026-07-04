@@ -4,6 +4,7 @@ import { FreezeScreen } from './screens/FreezeScreen'
 import { RunScreen } from './screens/RunScreen'
 import { ResultsScreen } from './screens/ResultsScreen'
 import { ExportScreen } from './screens/ExportScreen'
+import type { DerivedConfig } from './build/types'
 import './app.css'
 
 type Step = 'build' | 'freeze' | 'run' | 'results' | 'export'
@@ -16,17 +17,42 @@ const STEPS: { id: Step; n: string; label: string }[] = [
   { id: 'export', n: '05', label: 'Export' },
 ]
 
-const SCREENS: Record<Step, React.ComponentType> = {
-  build: BuildScreen,
-  freeze: FreezeScreen,
-  run: RunScreen,
-  results: ResultsScreen,
-  export: ExportScreen,
-}
-
 export default function App() {
   const [step, setStep] = useState<Step>('build')
-  const Screen = SCREENS[step]
+  // Flow state shared across screens: Build produces a config → Freeze produces
+  // an experimentId → Run/Results/Export consume that id.
+  const [config, setConfig] = useState<DerivedConfig | null>(null)
+  const [experimentId, setExperimentId] = useState<string | null>(null)
+
+  function renderScreen() {
+    switch (step) {
+      case 'build':
+        return (
+          <BuildScreen
+            onFreeze={(cfg) => {
+              setConfig(cfg)
+              setStep('freeze')
+            }}
+          />
+        )
+      case 'freeze':
+        return (
+          <FreezeScreen
+            config={config}
+            onFrozen={(id) => {
+              setExperimentId(id)
+              setStep('run')
+            }}
+          />
+        )
+      case 'run':
+        return <RunScreen experimentId={experimentId} />
+      case 'results':
+        return <ResultsScreen />
+      case 'export':
+        return <ExportScreen />
+    }
+  }
 
   return (
     <div className="app">
@@ -53,9 +79,7 @@ export default function App() {
         ))}
       </nav>
 
-      <main>
-        <Screen />
-      </main>
+      <main>{renderScreen()}</main>
     </div>
   )
 }

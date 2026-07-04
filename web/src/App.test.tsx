@@ -37,4 +37,14 @@ describe('App shell', () => {
     // The Build screen's title is no longer shown.
     expect(screen.queryByRole('heading', { level: 1, name: /Register a probe/ })).toBeNull()
   })
+
+  it('shows the Freeze empty state until Build produces a config', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+
+    // Jumping straight to Freeze via nav — no config authored yet.
+    await user.click(screen.getByRole('button', { name: /Freeze/ }))
+
+    expect(screen.getByText(/author a probe first/i)).toBeInTheDocument()
+  })
 })
