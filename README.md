@@ -26,6 +26,25 @@ Requires Node ≥ 20. Put your OpenRouter key in `.env` (see `.env.example`):
 OPENROUTER_API_KEY=sk-or-...
 ```
 
+## Web UI (recommended)
+
+A local browser console so you author, freeze, run, browse, and export experiments by clicking — no terminal needed after startup.
+
+```bash
+npm install          # once
+npm run web:install  # once — installs the web app's deps
+npm run ui           # starts the server + web app together
+```
+
+Then open **http://localhost:5173** in your browser. Your `OPENROUTER_API_KEY` (in `.env`) stays server-side; the server binds to localhost only.
+
+The UI is a **probe registrar** — a five-step flow:
+1. **Build** — author a probe from a blank canvas: name it, add conditions (with optional document uploads) and tasks, pick models and regens. A live cost estimate updates as you edit. (Or clone a saved template.)
+2. **Freeze** — validators run; a red gate blocks freezing until pre-registration is complete (e.g. every task's prompt and quality criteria filled). Freezing pins and hashes the design.
+3. **Run** — live progress: a bar, per-run status, and spend ticking toward the ceiling. Halts safely at the ceiling.
+4. **Results** — read responses side by side by condition, with reasoning traces, and a metric summary.
+5. **Export** — one click writes all artifacts; the output folder path is shown (with a copy button).
+
 ## CLI
 
 Run via `npm run cli -- <command>` (or `node dist/cli/index.js <command>` after a build).
