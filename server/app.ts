@@ -1,6 +1,8 @@
 import fastify, { type FastifyInstance } from 'fastify'
 import type { ProviderAdapter } from '../src/providers/types.js'
+import { openDb } from '../src/store/db.js'
 import { registerEstimate } from './routes/estimate.js'
+import { registerDocuments } from './routes/documents.js'
 
 /**
  * Options for {@link buildApp}. Everything the server needs to reach the engine
@@ -32,15 +34,31 @@ export interface BuildAppOptions {
 export function buildApp(opts: BuildAppOptions): FastifyInstance {
   const app = fastify()
 
-  // Expose the injected config to routes registered later.
+  // Open the SQLite connection ONCE per app and reuse it across every request.
+  // This is required for correctness with `:memory:` databases, which are
+  // per-connection: a fresh `openDb(':memory:')` inside a handler would see an
+  // empty, independent database. Sharing one connection lets an uploaded
+  // document persist for a later request in the same app instance (and lets
+  // tests inspect the same data the handler wrote).
+  const db = openDb(opts.dbPath)
+
+  // Expose the injected config + shared db handle to routes registered later.
   app.decorate('probebench', {
     dbPath: opts.dbPath,
     adapterFactory: opts.adapterFactory,
+    db,
+  })
+
+  // Close the shared connection when the app closes, so `app.close()` (used by
+  // tests in a `finally`) fully tears down and does not leak handles.
+  app.addHook('onClose', async () => {
+    db.close()
   })
 
   app.get('/health', async () => ({ ok: true }))
 
   registerEstimate(app)
+  registerDocuments(app)
 
   return app
 }
@@ -51,6 +69,7 @@ declare module 'fastify' {
     probebench: {
       dbPath: string
       adapterFactory?: (model: string) => ProviderAdapter
+      db: import('better-sqlite3').Database
     }
   }
 }
