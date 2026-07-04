@@ -1,7 +1,7 @@
 {
   "name": "probebench",
-  "version": "1.0.0",
-  "description": "",
+  "version": "0.1.0",
+  "description": "Local, probe-agnostic engine for controlled experiments across frontier LLMs",
   "main": "dist/index.js",
   "type": "module",
   "scripts": {
