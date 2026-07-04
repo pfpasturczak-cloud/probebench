@@ -6,9 +6,14 @@ function block(rule: string, message: string): ValidatorVerdict {
 }
 
 /**
- * `min-regens`: block if the config's `regens` is below `args.n`. A probe that
- * needs statistical power over N regenerations declares this so a too-thin run
- * can't freeze.
+ * `min-regens`: block if the config's DEFAULT `regens` is below `args.n`. A probe
+ * that needs statistical power over N regenerations declares this so a too-thin
+ * run can't freeze.
+ *
+ * By design this checks the experiment-level default only, NOT per-task
+ * `overrides.regens`: lowering a control task below the floor is a legitimate use
+ * of per-task overrides (variance reduction is spent where the signal is). The
+ * floor guards the baseline; individual controls may sit under it deliberately.
  */
 export const minRegens: ValidatorFn = (ref: ValidatorRef, ctx: ValidatorContext): ValidatorVerdict => {
   const n = Number(ref.args?.n ?? 1)

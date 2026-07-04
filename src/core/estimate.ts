@@ -39,7 +39,13 @@ export function estimateCost(
   docTokens: Record<string, number>,
   prices: PriceTable,
 ): CostEstimate {
-  const runsPerGroup = config.tasks.length * config.regens
+  // Each task runs `overrides.regens ?? config.regens` times, so the number of
+  // runs in a (model, condition) group is the SUM of per-task regens — not a
+  // uniform tasks × regens. Getting this right is what keeps the estimate honest
+  // for templates that add regens to hypothesis tasks.
+  const effectiveRegens = (task: ExperimentConfig['tasks'][number]): number =>
+    task.overrides?.regens ?? config.regens
+  const runsPerGroup = config.tasks.reduce((sum, t) => sum + effectiveRegens(t), 0)
   const outputTokens = config.params.maxTokens
 
   // Per-task non-document input tokens depend only on the condition text +
@@ -65,8 +71,8 @@ export function estimateCost(
       let nonDocInputTokensAcrossRuns = 0
       for (const task of config.tasks) {
         const perRunNonDoc = conditionTextTokens + estimateTokens(task.prompt)
-        // repeated once per regen
-        nonDocInputTokensAcrossRuns += perRunNonDoc * config.regens
+        // repeated once per regen — using this task's effective regen count
+        nonDocInputTokensAcrossRuns += perRunNonDoc * effectiveRegens(task)
       }
 
       const nonDocInputCost = nonDocInputTokensAcrossRuns * price.input

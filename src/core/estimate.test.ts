@@ -59,6 +59,27 @@ describe('estimateCost', () => {
     expect(cachedUsd).toBeCloseTo(0.042, 6)
   })
 
+  it('reflects per-task regen overrides in the cost (not uniform regens)', () => {
+    // Two tasks, both prompt 'abcd' (1 token). Default regens 2. Task t2 overrides
+    // to 4 regens. Runs per (model,condition) group = 2 (t1) + 4 (t2) = 6.
+    const cfg: ExperimentConfig = {
+      ...config,
+      regens: 2,
+      tasks: [
+        { id: 't1', category: 'c', prompt: 'abcd', position: 0 }, // 2 regens
+        { id: 't2', category: 'c', prompt: 'abcd', position: 1, overrides: { regens: 4 } },
+      ],
+    }
+    const { worstCaseUsd, cachedUsd } = estimateCost(cfg, docTokens, prices)
+    // Worst case: 6 runs, each input = 1000 (doc) + 1 (task) = 1001, output 10.
+    // per run = 1001*0.001 + 10*0.002 = 1.021 ; * 6 = 6.126
+    expect(worstCaseUsd).toBeCloseTo(6.126, 6)
+    // Cached: doc billed once full + cacheRead*(6-1); nonDoc+output on all 6.
+    // = 1000*0.001 + 1000*0.0001*5 + (1*0.001 + 10*0.002)*6
+    // = 1.0 + 0.5 + 0.021*6 = 1.0 + 0.5 + 0.126 = 1.626
+    expect(cachedUsd).toBeCloseTo(1.626, 6)
+  })
+
   it('sums systemPrompt, prefix and suffix into per-run non-document input', () => {
     const cfg: ExperimentConfig = {
       ...config,
