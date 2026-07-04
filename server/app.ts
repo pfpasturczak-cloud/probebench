@@ -8,6 +8,7 @@ import { registerRun, type RunRegistryEntry } from './routes/run.js'
 import { registerResults } from './routes/results.js'
 import { registerTemplates } from './routes/templates.js'
 import { registerExport } from './routes/export.js'
+import { registerExports } from './routes/exports.js'
 
 /**
  * Options for {@link buildApp}. Everything the server needs to reach the engine
@@ -89,6 +90,7 @@ export function buildApp(opts: BuildAppOptions): FastifyInstance {
   registerResults(app)
   registerTemplates(app)
   registerExport(app)
+  registerExports(app)
 
   return app
 }

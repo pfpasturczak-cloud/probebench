@@ -1,0 +1,190 @@
+import type { FastifyInstance } from 'fastify'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
+
+/**
+ * One parsed line of a `dataset.jsonl`. Only the fields the reader UI needs are
+ * typed; the raw rows may carry more. `usage` is optional/nested so a malformed
+ * row degrades to nulls rather than throwing.
+ */
+interface DatasetRow {
+  model: string
+  conditionLabel: string
+  taskId: string
+  regenIndex: number
+  status: string
+  responseText: string | null
+  reasoning: string | null
+  usage?: {
+    completionTokens?: number | null
+    reasoningTokens?: number | null
+  } | null
+}
+
+/** A single regeneration, flattened for the reader (usage pulled out). */
+interface Regen {
+  regenIndex: number
+  status: string
+  responseText: string | null
+  reasoning: string | null
+  reasoningTokens: number | null
+  completionTokens: number | null
+  latencyMs: number | null
+}
+
+/**
+ * Read + parse every non-empty line of a `.jsonl` file into objects. Blank
+ * lines (e.g. a trailing newline) are skipped. A line that fails to parse is
+ * skipped rather than aborting the whole read.
+ */
+function readJsonl(path: string): Record<string, unknown>[] {
+  const text = readFileSync(path, 'utf8')
+  const rows: Record<string, unknown>[] = []
+  for (const line of text.split('\n')) {
+    const trimmed = line.trim()
+    if (trimmed === '') continue
+    try {
+      rows.push(JSON.parse(trimmed) as Record<string, unknown>)
+    } catch {
+      // Skip an unparseable line.
+    }
+  }
+  return rows
+}
+
+/**
+ * Register the past-export reader routes. These read finished export bundles
+ * from `app.probebench.outBaseDir` (the same base `POST /export/:id` writes to)
+ * — they never touch the DB, so they surface results from prior runs/processes.
+ * Distinct from `results.ts`, which serves LIVE runs from the DB.
+ */
+export function registerExports(app: FastifyInstance): void {
+  // GET /exports — list export dirs (those containing a dataset.jsonl).
+  app.get('/exports', async (_request, reply) => {
+    const base = app.probebench.outBaseDir
+    if (!existsSync(base)) {
+      return reply.code(200).send({ exports: [] })
+    }
+
+    const exports = readdirSync(base, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => {
+        const dir = join(base, entry.name)
+        const datasetPath = join(dir, 'dataset.jsonl')
+        if (!existsSync(datasetPath)) return null
+
+        const runCount = readJsonl(datasetPath).length
+
+        let generatedAt: number | null = null
+        const manifestPath = join(dir, 'manifest.json')
+        if (existsSync(manifestPath)) {
+          try {
+            const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
+            if (typeof manifest?.generatedAt === 'number') generatedAt = manifest.generatedAt
+          } catch {
+            // Unreadable manifest: leave generatedAt null.
+          }
+        }
+
+        return { name: entry.name, runCount, generatedAt }
+      })
+      .filter((x): x is { name: string; runCount: number; generatedAt: number | null } => x !== null)
+      .sort((a, b) => a.name.localeCompare(b.name))
+
+    return reply.code(200).send({ exports })
+  })
+
+  // GET /exports/:name — read one export, grouped for the reader UI.
+  app.get<{ Params: { name: string } }>('/exports/:name', async (request, reply) => {
+    const { name } = request.params
+    // Path-traversal guard: a name is a bare directory, never a path.
+    if (name.includes('/') || name.includes('\\') || name.includes('..')) {
+      return reply.code(400).send({ error: 'invalid name' })
+    }
+
+    const datasetPath = join(app.probebench.outBaseDir, name, 'dataset.jsonl')
+    if (!existsSync(datasetPath)) {
+      return reply.code(404).send({ error: 'not found' })
+    }
+
+    const rows = readJsonl(datasetPath) as unknown as DatasetRow[]
+
+    // Group taskId → conditionLabel → model → [regens], preserving first-seen
+    // order at every level so the UI renders a stable layout.
+    interface ModelGroup {
+      model: string
+      regens: Regen[]
+    }
+    interface ConditionGroup {
+      conditionLabel: string
+      models: ModelGroup[]
+      _modelIndex: Map<string, ModelGroup>
+    }
+    interface TaskGroup {
+      taskId: string
+      conditions: ConditionGroup[]
+      _conditionIndex: Map<string, ConditionGroup>
+    }
+
+    const tasks: TaskGroup[] = []
+    const taskIndex = new Map<string, TaskGroup>()
+    const modelSet = new Set<string>()
+    const conditionSet = new Set<string>()
+    const taskIds: string[] = []
+
+    for (const r of rows) {
+      modelSet.add(r.model)
+      conditionSet.add(r.conditionLabel)
+
+      let task = taskIndex.get(r.taskId)
+      if (task === undefined) {
+        task = { taskId: r.taskId, conditions: [], _conditionIndex: new Map() }
+        taskIndex.set(r.taskId, task)
+        tasks.push(task)
+        taskIds.push(r.taskId)
+      }
+
+      let condition = task._conditionIndex.get(r.conditionLabel)
+      if (condition === undefined) {
+        condition = { conditionLabel: r.conditionLabel, models: [], _modelIndex: new Map() }
+        task._conditionIndex.set(r.conditionLabel, condition)
+        task.conditions.push(condition)
+      }
+
+      let model = condition._modelIndex.get(r.model)
+      if (model === undefined) {
+        model = { model: r.model, regens: [] }
+        condition._modelIndex.set(r.model, model)
+        condition.models.push(model)
+      }
+
+      const usage = r.usage ?? undefined
+      model.regens.push({
+        regenIndex: r.regenIndex,
+        status: r.status,
+        responseText: r.responseText ?? null,
+        reasoning: r.reasoning ?? null,
+        reasoningTokens: usage?.reasoningTokens ?? null,
+        completionTokens: usage?.completionTokens ?? null,
+        latencyMs: (r as unknown as { latencyMs?: number }).latencyMs ?? null,
+      })
+    }
+
+    // Strip the private index maps from the serialized payload.
+    const cleanTasks = tasks.map((t) => ({
+      taskId: t.taskId,
+      conditions: t.conditions.map((c) => ({
+        conditionLabel: c.conditionLabel,
+        models: c.models.map((m) => ({ model: m.model, regens: m.regens })),
+      })),
+    }))
+
+    return reply.code(200).send({
+      name,
+      tasks: cleanTasks,
+      models: [...modelSet].sort(),
+      conditions: [...conditionSet].sort(),
+      taskIds,
+    })
+  })
+}
