@@ -94,6 +94,37 @@ describe('freeze', () => {
     db.close()
   })
 
+  it('BLOCKS freeze (writes nothing) when a length-match validator sees empty docs', () => {
+    const db = openDb(':memory:')
+    const cfg = {
+      ...baseConfig,
+      validators: [{ rule: 'length-match', args: { conditionA: 'A', conditionB: 'B', tolerance: 0.1 } }],
+    }
+    expect(() => freeze(db, cfg, {}, { experimentId: 'gated' })).toThrow(/length-match/)
+    expect((db.prepare('SELECT count(*) c FROM experiments').get() as any).c).toBe(0)
+    expect((db.prepare('SELECT count(*) c FROM runs').get() as any).c).toBe(0)
+    db.close()
+  })
+
+  it('lets freeze succeed once real, length-matched docs are attached', () => {
+    const db = openDb(':memory:')
+    // Two docs of similar token length so length-match passes within 10%.
+    const hA = putDocument(db, 'alpha beta gamma delta epsilon zeta eta theta')
+    const hB = putDocument(db, 'one two three four five six seven eight nine')
+    const cfg = {
+      ...baseConfig,
+      conditions: [
+        { label: 'A', documents: [hA], systemPrompt: null, prefix: null, suffix: null },
+        { label: 'B', documents: [hB], systemPrompt: null, prefix: null, suffix: null },
+      ],
+      validators: [{ rule: 'length-match', args: { conditionA: 'A', conditionB: 'B', tolerance: 0.5 } }],
+    }
+    const res = freeze(db, cfg, {}, { experimentId: 'ok', now: 1 })
+    expect(res.experimentId).toBe('ok')
+    expect((db.prepare("SELECT count(*) c FROM experiments WHERE id='ok'").get() as any).c).toBe(1)
+    db.close()
+  })
+
   it('round-trips each model’s seed onto its runs', () => {
     const db = openDb(':memory:')
     freeze(db, baseConfig, {}, { experimentId: 'seeds', now: 1 })

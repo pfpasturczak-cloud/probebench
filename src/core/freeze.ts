@@ -5,6 +5,8 @@ import { expandMatrix } from '../runner/matrix.js'
 import { orderRuns, seedFromString } from '../runner/order.js'
 import { insertExperiment } from '../store/experiments.js'
 import { insertRun } from '../store/runs.js'
+import { getDocument } from '../store/documents.js'
+import { runValidators, assertNoBlockers } from '../validators/index.js'
 import { randomUUID } from 'node:crypto'
 
 /** Outcome of a successful freeze. */
@@ -36,6 +38,16 @@ export function freeze(
 ): FreezeResult {
   // 1. Validate first — an invalid config throws before any DB write.
   const config = ExperimentConfigSchema.parse(rawConfig)
+
+  // 1b. Run the template's declared rigor validators. A blocking verdict (e.g.
+  // a length-match against an empty control doc) throws HERE, before the
+  // transaction, so a blocked freeze writes nothing. Warnings do not block.
+  assertNoBlockers(
+    runValidators(config.validators, {
+      config,
+      docTokens: (hash) => getDocument(db, hash)?.tokenCount ?? 0,
+    }),
+  )
 
   // 2. Canonical fingerprint of the frozen config; also drives the order seed.
   const configHash = canonicalHash(config)
