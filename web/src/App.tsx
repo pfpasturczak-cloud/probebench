@@ -3,7 +3,7 @@ import { BuildScreen } from './screens/BuildScreen'
 import { FreezeScreen } from './screens/FreezeScreen'
 import { RunScreen } from './run/RunScreen'
 import { ResultsScreen } from './results/ResultsScreen'
-import { ExportScreen } from './screens/ExportScreen'
+import { ExportScreen } from './export/ExportScreen'
 import type { DerivedConfig } from './build/types'
 import './app.css'
 
@@ -60,7 +60,7 @@ export default function App() {
           />
         )
       case 'export':
-        return <ExportScreen />
+        return <ExportScreen experimentId={experimentId} />
     }
   }
 
