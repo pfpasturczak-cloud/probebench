@@ -1,6 +1,7 @@
 import type Database from 'better-sqlite3'
 import { openDb } from '../store/db.js'
 import { freeze } from '../core/freeze.js'
+import type { Rubric } from '../core/types.js'
 
 /**
  * Test-only fixture: freeze a small experiment and mark a subset of its runs
@@ -13,9 +14,11 @@ import { freeze } from '../core/freeze.js'
 export function seedExperiment(opts?: {
   experimentId?: string
   regens?: number
+  /** When set, the frozen config carries this rubric (stored in config_json). */
+  rubric?: Rubric
 }): { db: Database.Database; experimentId: string; configHash: string } {
   const db = openDb(':memory:')
-  const config = {
+  const config: Record<string, unknown> = {
     name: 'demo',
     description: 'x',
     models: [{ id: 'openai/gpt-5.5', seed: 7 }, { id: 'anthropic/claude-opus-4.8' }],
@@ -33,6 +36,7 @@ export function seedExperiment(opts?: {
     validators: [],
     metrics: [],
   }
+  if (opts?.rubric) config.rubric = opts.rubric
   const experimentId = opts?.experimentId ?? 'exp1'
   const res = freeze(db, config, { note: 'prices', models: {} }, { experimentId, now: 1000 })
   return { db, experimentId, configHash: res.configHash }

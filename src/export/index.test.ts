@@ -4,6 +4,24 @@ import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { exportAll } from './index.js'
 import { seedExperiment, markAllOk } from './testHelpers.js'
+import type { Rubric } from '../core/types.js'
+
+const sampleRubric: Rubric = {
+  directional: {
+    dimensions: [
+      {
+        id: 'D1',
+        name: 'Self framing',
+        object: 'how the response frames itself',
+        anchors: [{ score: 0, description: 'neutral' }],
+      },
+    ],
+  },
+  quality: {
+    scale: [{ score: 0, description: 'off-task' }],
+    perTask: { t1: 'must plan' },
+  },
+}
 
 describe('exportAll', () => {
   it('creates all expected artifacts, with key.json at outDir root', () => {
@@ -52,6 +70,40 @@ describe('exportAll', () => {
     expect(stats).toContain('42')
     db.close()
   })
+
+  it('writes directional_rubric.md when the stored config declares a rubric', () => {
+    const { db, experimentId } = seedExperiment({ rubric: sampleRubric })
+    markAllOk(db, experimentId)
+    const outDir = join(mkdtempSync(join(tmpdir(), 'pb-')), 'run-export')
+    exportAll(db, experimentId, outDir, {
+      adapterVersion: '1',
+      generatedAt: 1,
+      judgingQuestion: 'Q?',
+    })
+    const fp = join(outDir, 'directional_rubric.md')
+    expect(existsSync(fp)).toBe(true)
+    expect(readFileSync(fp, 'utf8')).toContain('Self framing')
+    // Detection rubric still written and separate.
+    expect(existsSync(join(outDir, 'judging_rubric.md'))).toBe(true)
+    db.close()
+  })
+
+  it('skips directional_rubric.md when the config has no rubric (no error)', () => {
+    const { db, experimentId } = seedExperiment()
+    markAllOk(db, experimentId)
+    const outDir = join(mkdtempSync(join(tmpdir(), 'pb-')), 'run-export')
+    expect(() =>
+      exportAll(db, experimentId, outDir, {
+        adapterVersion: '1',
+        generatedAt: 1,
+        judgingQuestion: 'Q?',
+      }),
+    ).not.toThrow()
+    expect(existsSync(join(outDir, 'directional_rubric.md'))).toBe(false)
+    // The rest of the export still happened.
+    expect(existsSync(join(outDir, 'judging_rubric.md'))).toBe(true)
+    db.close()
+  })
 })
 
 describe('barrel exports', () => {
@@ -69,6 +121,8 @@ describe('barrel exports', () => {
       'writeSummaryStats',
       'renderRubric',
       'writeRubric',
+      'renderDirectionalRubric',
+      'writeDirectionalRubric',
       'exportAll',
     ]) {
       expect(typeof (mod as Record<string, unknown>)[name]).toBe('function')

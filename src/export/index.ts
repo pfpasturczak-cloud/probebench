@@ -5,6 +5,9 @@ import { buildBlindedPack, writeBlindedPack } from './blinded.js'
 import { buildManifest, writeManifest } from './manifest.js'
 import { renderSummaryStats, writeSummaryStats, type MetricSection } from './stats.js'
 import { renderRubric, writeRubric } from './rubric.js'
+import { renderDirectionalRubric, writeDirectionalRubric } from './directionalRubric.js'
+import { getExperiment } from '../store/experiments.js'
+import type { Rubric } from '../core/types.js'
 
 // --- Public re-exports ---
 export { collectDataset, writeDatasetJsonl } from './dataset.js'
@@ -16,6 +19,7 @@ export type { ManifestMeta } from './manifest.js'
 export { computeMetricCells, renderSummaryStats, writeSummaryStats } from './stats.js'
 export type { MetricSection } from './stats.js'
 export { renderRubric, writeRubric } from './rubric.js'
+export { renderDirectionalRubric, writeDirectionalRubric } from './directionalRubric.js'
 
 /** Options for {@link exportAll}. */
 export interface ExportAllOptions {
@@ -36,7 +40,9 @@ export interface ExportAllOptions {
  *   - `key.json`               — unblinding key, at outDir ROOT (kept separate)
  *   - `manifest.json`          — reproducibility manifest (both orderings, hashes)
  *   - `summary_stats.md`       — mean±sd tables per metric
- *   - `judging_rubric.md`      — the blinded judging rubric
+ *   - `judging_rubric.md`      — the blinded detection judging rubric
+ *   - `directional_rubric.md`  — directional + quality rubric (only if the
+ *                                stored config declares a rubric)
  *
  * All timestamps are injected via `opts.generatedAt`; this function calls no
  * clock. Every writer creates its parent directories, so `outDir` need not
@@ -69,4 +75,18 @@ export function exportAll(
   )
 
   writeRubric(renderRubric(opts.judgingQuestion), join(outDir, 'judging_rubric.md'))
+
+  // If the stored config declares a rubric, also emit the directional + quality
+  // rubric. Absent rubric → skip silently (not every experiment has one).
+  const row = getExperiment(db, experimentId)
+  const configJson = row?.config_json
+  if (typeof configJson === 'string') {
+    const rubric = (JSON.parse(configJson) as { rubric?: Rubric }).rubric
+    if (rubric) {
+      writeDirectionalRubric(
+        renderDirectionalRubric(rubric),
+        join(outDir, 'directional_rubric.md'),
+      )
+    }
+  }
 }
