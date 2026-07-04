@@ -16,7 +16,7 @@ const STEPS: { id: Step; n: string; label: string }[] = [
   { id: 'export', n: '05', label: 'Export' },
 ]
 
-const SCREENS: Record<Step, () => React.JSX.Element> = {
+const SCREENS: Record<Step, React.ComponentType> = {
   build: BuildScreen,
   freeze: FreezeScreen,
   run: RunScreen,
