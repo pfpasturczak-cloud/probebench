@@ -4,10 +4,11 @@ import { FreezeScreen } from './screens/FreezeScreen'
 import { RunScreen } from './run/RunScreen'
 import { ResultsScreen } from './results/ResultsScreen'
 import { ExportScreen } from './export/ExportScreen'
+import { ReaderScreen } from './reader/ReaderScreen'
 import type { DerivedConfig } from './build/types'
 import './app.css'
 
-type Step = 'build' | 'freeze' | 'run' | 'results' | 'export'
+type Step = 'build' | 'freeze' | 'run' | 'results' | 'export' | 'read'
 
 const STEPS: { id: Step; n: string; label: string }[] = [
   { id: 'build', n: '01', label: 'Build' },
@@ -15,6 +16,7 @@ const STEPS: { id: Step; n: string; label: string }[] = [
   { id: 'run', n: '03', label: 'Run' },
   { id: 'results', n: '04', label: 'Results' },
   { id: 'export', n: '05', label: 'Export' },
+  { id: 'read', n: '06', label: 'Read' },
 ]
 
 export default function App() {
@@ -61,6 +63,8 @@ export default function App() {
         )
       case 'export':
         return <ExportScreen experimentId={experimentId} />
+      case 'read':
+        return <ReaderScreen />
     }
   }
 
