@@ -1,0 +1,56 @@
+/*
+ * ProbeBench design tokens.
+ * Extracted verbatim from docs/mockups/ui-mockup-v1.html — minimalist,
+ * editorial, black & white with a dark-grey accent, Inter.
+ *
+ * Inter is SELF-HOSTED via local() only: no Google Fonts CDN link (it can be
+ * blocked and silently fall back). On the user's Mac, local('Inter') resolves
+ * if installed; otherwise the system stack (-apple-system, ...) renders a close
+ * face. This is intentional for a localhost dev tool — no font embedding.
+ */
+
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: local('Inter'), local('Inter-Regular');
+}
+
+:root {
+  /* Surfaces + ink */
+  --ground: #ffffff;
+  --ink: #111111;
+  --ink-soft: #444444;
+  --accent: #3a3a3a;
+  --hair: #e6e6e6;
+  --hair-strong: #cfcfcf;
+  --wash: #f7f7f7;
+
+  /* Semantic status */
+  --blocked: #8a5a5a;
+  --done: #566f56;
+  --pending: #9a9a9a;
+
+  /* Type stacks */
+  --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  --sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: #ececec;
+  font-family: var(--sans);
+  color: var(--ink);
+  -webkit-font-smoothing: antialiased;
+  line-height: 1.55;
+}
+
+/* Digits that align in tables / metrics */
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
