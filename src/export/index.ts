@@ -50,6 +50,12 @@ export interface ExportAllOptions {
    * the engine never fabricates scores.
    */
   judgedScores?: JudgedScore[]
+  /**
+   * What on-theme tasks let leak, for the directional-stats notes (e.g. "book
+   * vocabulary"). Generic default keeps the engine probe-agnostic; a template
+   * can name its own source.
+   */
+  leakageSourceLabel?: string
 }
 
 /**
@@ -116,20 +122,33 @@ export function exportAll(
   // never fabricates scores.
   if (opts.judgedScores && opts.judgedScores.length > 0) {
     const dims = rubric?.directional.dimensions ?? []
+    const haveRubric = dims.length > 0
     // Prefer the rubric's declared dimensions; else infer from the scores.
-    const dimensionIds =
-      dims.length > 0
-        ? dims.map((d) => d.id)
-        : [...new Set(opts.judgedScores.flatMap((s) => Object.keys(s.dimensionScores)))].sort()
+    const dimensionIds = haveRubric
+      ? dims.map((d) => d.id)
+      : [...new Set(opts.judgedScores.flatMap((s) => Object.keys(s.dimensionScores)))].sort()
     const neutralOnlyDims = dims
       .filter((d) => d.proximityRestriction === 'neutral-only')
       .map((d) => d.id)
     const stanceDimensionIds = dimensionIds.filter((id) => !neutralOnlyDims.includes(id))
 
-    const md = [
-      renderDirectionalByProximity(opts.judgedScores, { dimensionIds, neutralOnlyDims }),
+    const sections = [
+      renderDirectionalByProximity(opts.judgedScores, {
+        dimensionIds,
+        neutralOnlyDims,
+        leakageSourceLabel: opts.leakageSourceLabel,
+      }),
       renderStanceQualityCrossTab(opts.judgedScores, { stanceDimensionIds }),
-    ].join('\n')
-    writeDirectionalStats(md, join(outDir, 'directional_stats.md'))
+    ]
+    // If we could not recover the rubric (scores passed without a stored rubric),
+    // proximity restrictions like neutral-only can't be applied — say so, so a
+    // reader isn't misled about a dimension's proximity gating.
+    if (!haveRubric) {
+      sections.unshift(
+        '> NOTE: no rubric was recoverable from the frozen config, so per-dimension\n' +
+          '> proximity restrictions (e.g. neutral-only) could NOT be applied here.\n',
+      )
+    }
+    writeDirectionalStats(sections.join('\n'), join(outDir, 'directional_stats.md'))
   }
 }

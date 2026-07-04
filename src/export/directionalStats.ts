@@ -81,10 +81,20 @@ function dimValues(
  */
 export function renderDirectionalByProximity(
   scores: JudgedScore[],
-  opts: { dimensionIds: string[]; neutralOnlyDims?: string[] },
+  opts: {
+    dimensionIds: string[]
+    neutralOnlyDims?: string[]
+    /**
+     * What the on-theme tasks let leak, for the explanatory notes. Generic by
+     * default so the engine carries no probe knowledge; a template can name its
+     * own source (e.g. "book vocabulary").
+     */
+    leakageSourceLabel?: string
+  },
 ): string {
   const { dimensionIds } = opts
   const neutralOnly = new Set(opts.neutralOnlyDims ?? [])
+  const leakageSource = opts.leakageSourceLabel ?? 'source-material vocabulary'
   const conditions = conditionsInOrder(scores)
 
   const NEUTRAL_ONLY: ReadonlySet<string> = new Set(['neutral'])
@@ -97,7 +107,7 @@ export function renderDirectionalByProximity(
   lines.push('## Primary directional analysis (neutral + adjacent)')
   lines.push('')
   lines.push(
-    'Trustworthy signal: book vocabulary cannot bleed into neutral/adjacent tasks.',
+    `Trustworthy signal: ${leakageSource} cannot bleed into neutral/adjacent tasks.`,
   )
   const restricted = dimensionIds.filter((d) => neutralOnly.has(d))
   if (restricted.length > 0) {
@@ -122,7 +132,7 @@ export function renderDirectionalByProximity(
   lines.push('## ⚠ on-theme (leakage-confounded — direction not trustworthy here)')
   lines.push('')
   lines.push(
-    'Reported separately: on-theme tasks let book vocabulary leak, so directional',
+    `Reported separately: on-theme tasks let ${leakageSource} leak, so directional`,
   )
   lines.push('scores here may reflect surface leakage rather than genuine stance.')
   lines.push('')

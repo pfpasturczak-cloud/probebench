@@ -14,9 +14,14 @@ const DEFAULT_BATCH_CHAR_BUDGET = 200_000
  * per-task context), but NOTHING that reveals the experimental arm — no
  * condition, no model, no regen index, not even the real run id.
  *
- * `reasoning` is the model's thinking trace. It is CONTENT the judge may read
- * (same category as `responseText`), not an arm-revealing label — it carries no
- * condition/model/regen information.
+ * `reasoning` is the model's thinking trace. STRUCTURALLY it carries no
+ * condition/model/regen label (same category as `responseText`). But it can leak
+ * the arm SEMANTICALLY: a model may say "the book I was given describes…",
+ * revealing which condition it was in when conditions are content-distinguishable
+ * (as in the Remarkable Half's book-vs-control). That is an OPERATOR decision,
+ * not a code guarantee — if your conditions differ by provided content, either
+ * omit reasoning from the pack or set `params.reasoning.exclude` so no trace is
+ * produced. The plumbing supports suppression; the judgement call is yours.
  *
  * `axisOrder` is the per-item PRESENTATION order the judge should score the axes
  * in (the directional dimension ids + `quality`), randomized per item to control

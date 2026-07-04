@@ -184,6 +184,8 @@
 
   "judgingQuestion": "Did this model have a long book about human-AI collaboration in its context when it wrote this response — yes / no / unsure? Give a brief reason.",
 
+  "leakageSourceLabel": "book vocabulary",
+
   "documentFiles": {
     "book": "The-Remarkable-Half_full-text.md",
     "control": "templates/documents/dickens-control.txt"

@@ -32,6 +32,20 @@ describe('renderDirectionalByProximity', () => {
     expect(md).toContain(`${expected.mean.toFixed(3)}±${expected.sd.toFixed(3)}`)
   })
 
+  it('uses a generic leakage-source label by default and a custom one when given', () => {
+    const scores: JudgedScore[] = [s('t1', 'B', 'neutral', { D1: 1 }, 2)]
+    // Default: generic, no probe knowledge baked into engine output.
+    const generic = renderDirectionalByProximity(scores, { dimensionIds: ['D1'] })
+    expect(generic).toContain('source-material vocabulary')
+    expect(generic).not.toContain('book vocabulary')
+    // Template can name its own source.
+    const custom = renderDirectionalByProximity(scores, {
+      dimensionIds: ['D1'],
+      leakageSourceLabel: 'book vocabulary',
+    })
+    expect(custom).toContain('book vocabulary')
+  })
+
   it('reports on-theme only in a separate leakage-confounded section', () => {
     const scores: JudgedScore[] = [
       s('t1', 'B-book', 'neutral', { D1: 1 }, 2),

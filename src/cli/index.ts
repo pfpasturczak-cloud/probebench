@@ -326,17 +326,19 @@ export interface ExportDeps extends BaseDeps {
   now?: () => number
 }
 
-/** Read the stored config's `judgingQuestion`, if any, from the experiment row. */
-function storedJudgingQuestion(
+/** Read a string field from the stored experiment config, if present. */
+function storedConfigString(
   db: ReturnType<typeof openDb>,
   experimentId: string,
+  field: string,
 ): string | undefined {
   const row = getExperiment(db, experimentId)
   const configJson = row?.config_json
   if (typeof configJson !== 'string') return undefined
   try {
-    const parsed = JSON.parse(configJson) as { judgingQuestion?: unknown }
-    return typeof parsed.judgingQuestion === 'string' ? parsed.judgingQuestion : undefined
+    const parsed = JSON.parse(configJson) as Record<string, unknown>
+    const value = parsed[field]
+    return typeof value === 'string' ? value : undefined
   } catch {
     return undefined
   }
@@ -355,12 +357,14 @@ export async function cmdExport(
   const db = openDb(opts.db)
   try {
     const judgingQuestion =
-      storedJudgingQuestion(db, opts.experimentId) ?? DEFAULT_JUDGING_QUESTION
+      storedConfigString(db, opts.experimentId, 'judgingQuestion') ?? DEFAULT_JUDGING_QUESTION
+    const leakageSourceLabel = storedConfigString(db, opts.experimentId, 'leakageSourceLabel')
 
     exportAll(db, opts.experimentId, opts.outDir, {
       adapterVersion: ADAPTER_VERSION,
       generatedAt: now(),
       judgingQuestion,
+      leakageSourceLabel,
     })
 
     deps.log(`exported to ${opts.outDir}`)
