@@ -13,6 +13,8 @@ export interface RunExperimentOptions {
   concurrency?: number
   /** Extra {@link executeRun} options (retries, injected sleep/clock) forwarded to each call. */
   executeOpts?: Partial<ExecuteOptions>
+  /** Warning sink (default `console.warn`); injectable for tests. */
+  warn?: (msg: string) => void
 }
 
 /** Tally returned by {@link runExperiment}. */
@@ -100,6 +102,17 @@ export async function runExperiment(
   const prices = opts.prices ?? DEFAULT_PRICE_TABLE
   const concurrency = Math.max(1, opts.concurrency ?? DEFAULT_CONCURRENCY)
 
+  // 0. Recover orphaned runs. A `running` row means a previous pass was killed
+  // (crash / SIGKILL / power loss) between the pre-dispatch `running` write and
+  // the terminal write — the executor's own catch/finally can't cover process
+  // death. Since no run is legitimately in flight at the START of a fresh
+  // runExperiment call, reset any `running` row back to `pending` so it is
+  // re-selected below. Without this, an orphaned run is stuck forever: never
+  // re-dispatched, never exported ok, invisible to resume.
+  db.prepare(
+    `UPDATE runs SET status = 'pending' WHERE experiment_id = ? AND status = 'running'`,
+  ).run(experimentId)
+
   // 1. Select resumable work: pending + failed. `ok` runs are skipped.
   const rows = db
     .prepare(
@@ -121,11 +134,19 @@ export async function runExperiment(
   }))
 
   // Up-front config check: every selected model must have an adapter. Fail loud
-  // before dispatching anything.
+  // before dispatching anything. Also warn about any model absent from the price
+  // table — its real spend counts as $0 in the ceiling check, so the ceiling
+  // cannot halt it (an unpriced model is a ceiling-integrity hole, not a crash).
+  const warn = opts.warn ?? ((m: string) => console.warn(m))
   for (const model of new Set(runs.map((r) => r.model))) {
     if (!opts.adapters.has(model)) {
       throw new Error(
         `No adapter registered for model "${model}" (required by experiment "${experimentId}")`,
+      )
+    }
+    if (prices[model] === undefined) {
+      warn(
+        `WARNING: model "${model}" has no price entry — its spend counts as $0 and the spend ceiling cannot halt it.`,
       )
     }
   }

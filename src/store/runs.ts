@@ -3,7 +3,7 @@ import type Database from 'better-sqlite3'
 /**
  * Row shape for a single `runs` insert. The freeze pipeline creates every run
  * in the `pending` state with a fixed `execution_order`; result columns
- * (response_text, usage_json, latency_ms, …) stay NULL until Task 12 executes
+ * (response_text, usage_json, latency_ms, …) stay NULL until the executor runs
  * the run.
  */
 export interface RunRow {

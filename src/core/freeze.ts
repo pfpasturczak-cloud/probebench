@@ -133,7 +133,7 @@ export function freeze(
         executionOrder,
         paramsJson,
         seed: seedByModel.get(spec.model) ?? null,
-        seedApplied: null, // unknown until the run actually executes (Task 12)
+        seedApplied: null, // unknown until the run actually executes
         attemptCount: 0,
         createdAt: now,
         updatedAt: now,

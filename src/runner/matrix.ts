@@ -2,7 +2,7 @@ import type { ExperimentConfig } from '../core/types.js'
 
 /**
  * One cell of the experiment matrix — the identity of a single run BEFORE it is
- * ordered (Task 7) or persisted (Task 8). A RunSpec is uniquely identified by
+ * ordered or persisted. A RunSpec is uniquely identified by
  * the tuple (model, conditionLabel, taskId, regenIndex).
  */
 export interface RunSpec {
@@ -22,7 +22,7 @@ export interface RunSpec {
  *
  * Emits exactly one RunSpec per combination in a deterministic, fixed nesting
  * order: models outermost, then conditions, then tasks, then regenIndex
- * innermost. No randomization (Task 7) and no persistence (Task 8) happen here.
+ * innermost. No randomization and no persistence happen here.
  */
 export function expandMatrix(config: ExperimentConfig): RunSpec[] {
   const specs: RunSpec[] = []

@@ -285,6 +285,36 @@ describe('runExperiment', () => {
     db.close()
   })
 
+  it('recovers an orphaned running run (crash between dispatch and terminal write)', async () => {
+    const db = openDb(':memory:')
+    freezeTiny(db, { conditionLabels: ['A', 'B'], taskIds: ['t1', 't2'], regens: 1 }) // 4 runs
+    // Simulate a run left 'running' by a killed prior pass.
+    const victim = db.prepare("SELECT id FROM runs LIMIT 1").get() as { id: string }
+    db.prepare("UPDATE runs SET status = 'running' WHERE id = ?").run(victim.id)
+
+    const adapters = new Map<string, ProviderAdapter>([['model-a', new MockAdapter()]])
+    const res = await runExperiment(db, 'exp', { adapters, prices: PRICES })
+
+    // The orphaned run was reset to pending and re-dispatched — all 4 end ok.
+    expect(res.ok).toBe(4)
+    const stuck = (db.prepare("SELECT count(*) c FROM runs WHERE status='running'").get() as { c: number }).c
+    expect(stuck).toBe(0)
+    const victimRow = db.prepare('SELECT status FROM runs WHERE id = ?').get(victim.id) as { status: string }
+    expect(victimRow.status).toBe('ok')
+    db.close()
+  })
+
+  it('warns when a run model has no price entry (ceiling-integrity hole)', async () => {
+    const db = openDb(':memory:')
+    freezeTiny(db, { models: [{ id: 'unpriced-model' }], conditionLabels: ['A'], taskIds: ['t1'], regens: 1 })
+    const warnings: string[] = []
+    const adapters = new Map<string, ProviderAdapter>([['unpriced-model', new MockAdapter()]])
+    // PRICES covers model-a/model-b only, not 'unpriced-model'.
+    await runExperiment(db, 'exp', { adapters, prices: PRICES, warn: (m) => warnings.push(m) })
+    expect(warnings.some((w) => /unpriced-model/.test(w) && /ceiling/.test(w))).toBe(true)
+    db.close()
+  })
+
   it('halts on ceiling under concurrency > 1, leaving remaining runs pending', async () => {
     const db = openDb(':memory:')
     freezeTiny(db, { conditionLabels: ['A', 'B'], taskIds: ['t1', 't2'], regens: 1, spendCeilingUsd: 0.00001 })

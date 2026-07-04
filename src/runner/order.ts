@@ -1,5 +1,5 @@
 /**
- * Deterministic, seeded randomization of run order (Task 7).
+ * Deterministic, seeded randomization of run order.
  *
  * Methodology guarantee: experiment runs are executed in a RANDOMIZED order so
  * that no condition or model is systematically first. A uniform shuffle already
@@ -12,7 +12,7 @@
  * reproducible: same input + same seed → identical output.
  *
  * This module is pure ordering. It does NOT assign execution_order integers and
- * does NOT persist anything (that is Task 8).
+ * does NOT persist anything (freeze does that).
  */
 
 /**
