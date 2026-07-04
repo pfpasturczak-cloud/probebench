@@ -22,4 +22,20 @@ describe('ExperimentConfigSchema', () => {
   it('rejects regens < 1', () => {
     expect(() => ExperimentConfigSchema.parse({ ...valid, regens: 0 })).toThrow()
   })
+
+  it.each([
+    ['empty models', { models: [] }],
+    ['empty tasks', { tasks: [] }],
+    ['non-integer regens', { regens: 2.5 }],
+    ['non-positive maxTokens', { params: { temperature: 1, maxTokens: 0 } }],
+    ['non-integer maxTokens', { params: { temperature: 1, maxTokens: 10.5 } }],
+    ['negative spendCeilingUsd', { spendCeilingUsd: -1 }],
+    ['temperature below 0', { params: { temperature: -0.1, maxTokens: 10 } }],
+    ['temperature above 2', { params: { temperature: 2.1, maxTokens: 10 } }],
+    ['topP above 1', { params: { temperature: 1, maxTokens: 10, topP: 1.5 } }],
+    ['negative task position', { tasks: [{ id: 't1', category: 'c', prompt: 'hi', position: -1 }] }],
+    ['non-integer seed', { models: [{ id: 'm', seed: 1.5 }] }],
+  ])('rejects %s', (_label, override) => {
+    expect(() => ExperimentConfigSchema.parse({ ...valid, ...override })).toThrow()
+  })
 })

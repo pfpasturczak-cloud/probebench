@@ -5,7 +5,7 @@ const ArgsSchema = z.record(z.string(), z.unknown())
 
 export const ModelRefSchema = z.object({
   id: z.string(),
-  seed: z.number().optional(),
+  seed: z.int().optional(),
 })
 
 export const ConditionSchema = z.object({
@@ -21,13 +21,14 @@ export const TaskSchema = z.object({
   id: z.string(),
   category: z.string(),
   prompt: z.string(),
-  position: z.int(),
+  position: z.int().nonnegative(),
 })
 
 export const ParamsSchema = z.object({
-  temperature: z.number(),
+  // 0 is a valid (common) temperature, so floor at 0 — not .positive().
+  temperature: z.number().min(0).max(2),
   maxTokens: z.int().positive(),
-  topP: z.number().optional(),
+  topP: z.number().min(0).max(1).optional(),
 })
 
 export const ValidatorRefSchema = z.object({
