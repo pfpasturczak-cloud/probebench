@@ -4,6 +4,7 @@ import { openDb } from '../src/store/db.js'
 import { registerEstimate } from './routes/estimate.js'
 import { registerDocuments } from './routes/documents.js'
 import { registerFreeze } from './routes/freeze.js'
+import { registerRun, type RunRegistryEntry } from './routes/run.js'
 
 /**
  * Options for {@link buildApp}. Everything the server needs to reach the engine
@@ -44,10 +45,15 @@ export function buildApp(opts: BuildAppOptions): FastifyInstance {
   const db = openDb(opts.dbPath)
 
   // Expose the injected config + shared db handle to routes registered later.
+  // `runs` is a per-app in-memory registry tracking which experiments have an
+  // in-flight (non-blocking) run, so POST /run can reject a double-start while
+  // GET /status reports the live running flag. It is intentionally NOT
+  // persisted: a fresh process starts with no runs in flight.
   app.decorate('probebench', {
     dbPath: opts.dbPath,
     adapterFactory: opts.adapterFactory,
     db,
+    runs: new Map<string, RunRegistryEntry>(),
   })
 
   // Close the shared connection when the app closes, so `app.close()` (used by
@@ -61,6 +67,7 @@ export function buildApp(opts: BuildAppOptions): FastifyInstance {
   registerEstimate(app)
   registerDocuments(app)
   registerFreeze(app)
+  registerRun(app)
 
   return app
 }
@@ -72,6 +79,7 @@ declare module 'fastify' {
       dbPath: string
       adapterFactory?: (model: string) => ProviderAdapter
       db: import('better-sqlite3').Database
+      runs: Map<string, RunRegistryEntry>
     }
   }
 }
