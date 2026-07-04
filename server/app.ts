@@ -5,6 +5,7 @@ import { registerEstimate } from './routes/estimate.js'
 import { registerDocuments } from './routes/documents.js'
 import { registerFreeze } from './routes/freeze.js'
 import { registerRun, type RunRegistryEntry } from './routes/run.js'
+import { registerResults } from './routes/results.js'
 
 /**
  * Options for {@link buildApp}. Everything the server needs to reach the engine
@@ -68,6 +69,7 @@ export function buildApp(opts: BuildAppOptions): FastifyInstance {
   registerDocuments(app)
   registerFreeze(app)
   registerRun(app)
+  registerResults(app)
 
   return app
 }
