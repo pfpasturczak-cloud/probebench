@@ -128,11 +128,15 @@ export function freeze(
         temperature: number
         maxTokens: number
         topP?: number
+        reasoning?: typeof config.params.reasoning
       } = {
         temperature: ov?.temperature ?? config.params.temperature,
         maxTokens: config.params.maxTokens,
       }
       if (resolvedTopP !== undefined) resolvedParams.topP = resolvedTopP
+      // Carry the reasoning request through to the run (a per-task override isn't
+      // supported for reasoning — it's an experiment-level decoding choice).
+      if (config.params.reasoning !== undefined) resolvedParams.reasoning = config.params.reasoning
       const resolvedSeed = ov?.seed ?? seedByModel.get(spec.model) ?? null
       insertRun(db, {
         // Run id is derived from execution order by design; a frozen experiment

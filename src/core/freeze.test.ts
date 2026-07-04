@@ -182,6 +182,21 @@ describe('freeze', () => {
     dbB.close()
   })
 
+  it('carries params.reasoning through to each run’s snapshot', () => {
+    const db = openDb(':memory:')
+    const cfg = {
+      ...baseConfig,
+      params: { temperature: 1, maxTokens: 800, reasoning: { effort: 'medium' } },
+    }
+    freeze(db, cfg, {}, { experimentId: 'reason', now: 1 })
+    const rows = db
+      .prepare("SELECT DISTINCT params_json FROM runs WHERE experiment_id='reason'")
+      .all() as { params_json: string }[]
+    expect(rows).toHaveLength(1)
+    expect(JSON.parse(rows[0].params_json).reasoning).toEqual({ effort: 'medium' })
+    db.close()
+  })
+
   it('round-trips each model’s seed onto its runs', () => {
     const db = openDb(':memory:')
     freeze(db, baseConfig, {}, { experimentId: 'seeds', now: 1 })
