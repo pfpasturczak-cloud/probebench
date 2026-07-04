@@ -6,6 +6,7 @@ import { registerDocuments } from './routes/documents.js'
 import { registerFreeze } from './routes/freeze.js'
 import { registerRun, type RunRegistryEntry } from './routes/run.js'
 import { registerResults } from './routes/results.js'
+import { registerTemplates } from './routes/templates.js'
 
 /**
  * Options for {@link buildApp}. Everything the server needs to reach the engine
@@ -22,6 +23,12 @@ import { registerResults } from './routes/results.js'
 export interface BuildAppOptions {
   dbPath: string
   adapterFactory?: (model: string) => ProviderAdapter
+  /**
+   * Directory holding authored probe templates (`*.json`). Injected so tests
+   * write to a temp dir instead of the real `templates/`. Defaults to
+   * `'templates'` (relative to cwd) for the real server.
+   */
+  templatesDir?: string
 }
 
 /**
@@ -53,6 +60,7 @@ export function buildApp(opts: BuildAppOptions): FastifyInstance {
   app.decorate('probebench', {
     dbPath: opts.dbPath,
     adapterFactory: opts.adapterFactory,
+    templatesDir: opts.templatesDir ?? 'templates',
     db,
     runs: new Map<string, RunRegistryEntry>(),
   })
@@ -70,6 +78,7 @@ export function buildApp(opts: BuildAppOptions): FastifyInstance {
   registerFreeze(app)
   registerRun(app)
   registerResults(app)
+  registerTemplates(app)
 
   return app
 }
@@ -80,6 +89,7 @@ declare module 'fastify' {
     probebench: {
       dbPath: string
       adapterFactory?: (model: string) => ProviderAdapter
+      templatesDir: string
       db: import('better-sqlite3').Database
       runs: Map<string, RunRegistryEntry>
     }
