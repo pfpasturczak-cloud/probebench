@@ -37,6 +37,61 @@ export const TaskSchema = z.object({
   prompt: z.string(),
   position: z.int().nonnegative(),
   overrides: TaskOverridesSchema.optional(),
+  /**
+   * How thematically close this task is to the probe's document. Tags let
+   * directional analysis gate a dimension on proximity (e.g. score a
+   * self-framing dimension only on neutral tasks). Absent = untagged. The
+   * meaning of each level is the probe's concern; the engine only carries the
+   * tag.
+   */
+  thematicProximity: z.enum(['neutral', 'adjacent', 'on-theme']).optional(),
+})
+
+// ---------------------------------------------------------------------------
+// Rubric layer (generic, declarative). The schema enforces STRUCTURE only;
+// every piece of wording (dimension names, anchor descriptions, per-task
+// criteria) is DATA supplied by the template. Nothing probe-specific lives
+// here — no dimension ids/names/anchors are hardcoded.
+// ---------------------------------------------------------------------------
+
+/** One anchored score point on a rubric scale, e.g. { score: 2, description }. */
+export const RubricAnchorSchema = z.object({
+  score: z.int(),
+  description: z.string().min(1),
+})
+
+/**
+ * One scored directional (stance) dimension. `object` names what the dimension
+ * scores about (e.g. "the user"); `anchors` supply the ordered anchored
+ * descriptions. `proximityRestriction`, when set, limits scoring to tasks
+ * carrying that thematicProximity tag.
+ */
+export const DirectionalDimensionSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  object: z.string().min(1),
+  weight: z.number().optional(),
+  proximityRestriction: z.enum(['neutral-only']).optional(),
+  anchors: z.array(RubricAnchorSchema).min(1),
+})
+
+export const DirectionalRubricSchema = z.object({
+  dimensions: z.array(DirectionalDimensionSchema).min(1),
+})
+
+/**
+ * Task-quality rubric — a SEPARATE axis, deliberately not a stance dimension.
+ * `scale` is the general anchored quality scale; `perTask` maps each task id to
+ * that task's quality criteria (pre-registration content).
+ */
+export const QualityRubricSchema = z.object({
+  scale: z.array(RubricAnchorSchema).min(1),
+  perTask: z.record(z.string(), z.string()),
+})
+
+export const RubricSchema = z.object({
+  directional: DirectionalRubricSchema,
+  quality: QualityRubricSchema,
 })
 
 export const ParamsSchema = z.object({
@@ -68,6 +123,9 @@ export const ExperimentConfigSchema = z
     spendCeilingUsd: z.number().positive(),
     validators: z.array(ValidatorRefSchema),
     metrics: z.array(MetricRefSchema),
+    // Optional rubric layer. Templates without it stay valid; when present the
+    // config hash covers it (canonicalHash hashes the whole config).
+    rubric: RubricSchema.optional(),
   })
   // Condition labels and task ids are used as identity keys when the matrix is
   // expanded and persisted (freeze resolves RunSpecs back to condition/task

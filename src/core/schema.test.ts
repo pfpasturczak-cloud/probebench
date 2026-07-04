@@ -60,4 +60,127 @@ describe('ExperimentConfigSchema', () => {
     }
     expect(() => ExperimentConfigSchema.parse(dup)).toThrow(/duplicate task id/)
   })
+
+  it('accepts a task with a thematicProximity tag', () => {
+    const cfg = {
+      ...valid,
+      tasks: [{ id: 't1', category: 'c', prompt: 'hi', position: 0, thematicProximity: 'adjacent' }],
+    }
+    expect(ExperimentConfigSchema.parse(cfg)).toBeTruthy()
+  })
+
+  it('rejects an unknown thematicProximity value', () => {
+    const cfg = {
+      ...valid,
+      tasks: [{ id: 't1', category: 'c', prompt: 'hi', position: 0, thematicProximity: 'sideways' }],
+    }
+    expect(() => ExperimentConfigSchema.parse(cfg)).toThrow()
+  })
+})
+
+// A structurally valid rubric — all wording is placeholder DATA; the tests
+// assert STRUCTURE only, never probe-specific content.
+const validRubric = {
+  directional: {
+    dimensions: [
+      {
+        id: 'X1',
+        name: 'some dimension',
+        object: 'the thing',
+        anchors: [
+          { score: 0, description: 'low' },
+          { score: 3, description: 'high' },
+        ],
+      },
+    ],
+  },
+  quality: {
+    scale: [
+      { score: 0, description: 'bad' },
+      { score: 3, description: 'good' },
+    ],
+    perTask: { t1: 'criteria for t1' },
+  },
+}
+
+describe('RubricSchema (via ExperimentConfigSchema.rubric)', () => {
+  it('accepts a config with a valid rubric', () => {
+    expect(ExperimentConfigSchema.parse({ ...valid, rubric: validRubric })).toBeTruthy()
+  })
+
+  it('keeps rubric optional — a config without one is valid', () => {
+    expect(ExperimentConfigSchema.parse(valid)).toBeTruthy()
+  })
+
+  it('rejects an empty directional.dimensions list', () => {
+    const cfg = {
+      ...valid,
+      rubric: { ...validRubric, directional: { dimensions: [] } },
+    }
+    expect(() => ExperimentConfigSchema.parse(cfg)).toThrow()
+  })
+
+  it('rejects a dimension missing anchors', () => {
+    const cfg = {
+      ...valid,
+      rubric: {
+        ...validRubric,
+        directional: { dimensions: [{ id: 'X1', name: 'n', object: 'o', anchors: [] }] },
+      },
+    }
+    expect(() => ExperimentConfigSchema.parse(cfg)).toThrow()
+  })
+
+  it('rejects an anchor with a non-integer score', () => {
+    const cfg = {
+      ...valid,
+      rubric: {
+        ...validRubric,
+        quality: { ...validRubric.quality, scale: [{ score: 1.5, description: 'x' }] },
+      },
+    }
+    expect(() => ExperimentConfigSchema.parse(cfg)).toThrow()
+  })
+
+  it('rejects an anchor with an empty description', () => {
+    const cfg = {
+      ...valid,
+      rubric: {
+        ...validRubric,
+        quality: { ...validRubric.quality, scale: [{ score: 0, description: '' }] },
+      },
+    }
+    expect(() => ExperimentConfigSchema.parse(cfg)).toThrow()
+  })
+
+  it('rejects an empty quality.scale', () => {
+    const cfg = {
+      ...valid,
+      rubric: { ...validRubric, quality: { ...validRubric.quality, scale: [] } },
+    }
+    expect(() => ExperimentConfigSchema.parse(cfg)).toThrow()
+  })
+
+  it('accepts quality.perTask as a taskId -> string record', () => {
+    const cfg = {
+      ...valid,
+      rubric: {
+        ...validRubric,
+        quality: { ...validRubric.quality, perTask: { a: 'x', b: 'y' } },
+      },
+    }
+    const parsed = ExperimentConfigSchema.parse(cfg)
+    expect(parsed.rubric?.quality.perTask.a).toBe('x')
+  })
+
+  it('rejects quality.perTask with a non-string value', () => {
+    const cfg = {
+      ...valid,
+      rubric: {
+        ...validRubric,
+        quality: { ...validRubric.quality, perTask: { a: 123 } },
+      },
+    }
+    expect(() => ExperimentConfigSchema.parse(cfg)).toThrow()
+  })
 })
