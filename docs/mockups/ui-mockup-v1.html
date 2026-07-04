@@ -1,0 +1,702 @@
+<title>ProbeBench UI Mockup</title>
+<style>
+  :root {
+    --ground: #ffffff;
+    --ink: #111111;
+    --ink-soft: #444444;
+    --accent: #3a3a3a;
+    --hair: #e6e6e6;
+    --hair-strong: #cfcfcf;
+    --wash: #f7f7f7;
+    --blocked: #8a5a5a;
+    --done: #566f56;
+    --pending: #9a9a9a;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    --sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    background: #ececec;
+    font-family: var(--sans);
+    color: var(--ink);
+    -webkit-font-smoothing: antialiased;
+    line-height: 1.55;
+  }
+
+  /* App chrome */
+  .app {
+    max-width: 960px;
+    margin: 0 auto;
+    background: var(--ground);
+    min-height: 100vh;
+    border-left: 1px solid var(--hair);
+    border-right: 1px solid var(--hair);
+  }
+
+  header.masthead {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    padding: 22px 48px 18px;
+    border-bottom: 1px solid var(--ink);
+  }
+  .wordmark {
+    font-weight: 700;
+    font-size: 19px;
+    letter-spacing: -0.02em;
+  }
+  .wordmark span { color: var(--pending); font-weight: 400; }
+  .masthead .env {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--ink-soft);
+    letter-spacing: 0.02em;
+  }
+  .env .dot { color: var(--done); }
+
+  /* Tabs = the vertical-slice flow, as a numbered sequence (it IS a sequence) */
+  nav.flow {
+    display: flex;
+    gap: 0;
+    padding: 0 48px;
+    border-bottom: 1px solid var(--hair);
+    font-size: 12.5px;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+  nav.flow button {
+    appearance: none;
+    background: none;
+    border: none;
+    border-bottom: 2px solid transparent;
+    padding: 14px 18px 12px 0;
+    margin-right: 26px;
+    font: inherit;
+    letter-spacing: inherit;
+    text-transform: inherit;
+    color: var(--pending);
+    cursor: pointer;
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+  }
+  nav.flow button .n {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--hair-strong);
+  }
+  nav.flow button:hover { color: var(--ink-soft); }
+  nav.flow button.active { color: var(--ink); border-bottom-color: var(--accent); }
+  nav.flow button.active .n { color: var(--accent); }
+
+  main { padding: 40px 48px 72px; }
+
+  .panel { display: none; }
+  .panel.active { display: block; animation: fade 0.25s ease; }
+  @keyframes fade { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+  @media (prefers-reduced-motion: reduce) {
+    .panel.active { animation: none; }
+  }
+
+  /* Editorial headings */
+  .eyebrow {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--pending);
+    margin: 0 0 10px;
+  }
+  h1.title {
+    font-size: 30px;
+    font-weight: 700;
+    letter-spacing: -0.025em;
+    line-height: 1.1;
+    text-wrap: balance;
+    margin: 0 0 6px;
+  }
+  .lede {
+    font-size: 15px;
+    color: var(--ink-soft);
+    max-width: 62ch;
+    margin: 0 0 30px;
+  }
+
+  hr.rule { border: none; border-top: 1px solid var(--hair); margin: 30px 0; }
+
+  h2.sec {
+    font-size: 12px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--ink);
+    margin: 30px 0 14px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--hair);
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+  }
+  h2.sec .hint { text-transform: none; letter-spacing: 0; font-weight: 400; color: var(--pending); font-size: 11.5px; font-family: var(--mono); }
+
+  /* Forms */
+  .field { margin-bottom: 20px; }
+  label.lbl {
+    display: block;
+    font-size: 12px;
+    letter-spacing: 0.03em;
+    color: var(--ink-soft);
+    margin-bottom: 6px;
+  }
+  label.lbl .req { color: var(--blocked); }
+  textarea, input[type=text] {
+    width: 100%;
+    font-family: var(--sans);
+    font-size: 14px;
+    color: var(--ink);
+    background: var(--ground);
+    border: 1px solid var(--hair-strong);
+    padding: 10px 12px;
+    resize: vertical;
+    line-height: 1.5;
+  }
+  textarea:focus, input:focus { outline: 2px solid var(--accent); outline-offset: -1px; border-color: var(--accent); }
+  textarea.placeholder-warn { border-color: var(--blocked); background: #fbf7f7; }
+  .field .helptext { font-size: 12px; color: var(--pending); margin-top: 5px; }
+  .field .helptext.warn { color: var(--blocked); }
+
+  /* Task cards as hairline blocks, not shadowed cards */
+  .task {
+    border-top: 1px solid var(--hair);
+    padding: 18px 0;
+  }
+  .task-head {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    margin-bottom: 12px;
+  }
+  .task-id { font-family: var(--mono); font-size: 12px; color: var(--accent); }
+  .tag {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    padding: 2px 7px;
+    border: 1px solid var(--hair-strong);
+    color: var(--ink-soft);
+    border-radius: 2px;
+  }
+  .tag.prox-neutral { }
+  .tag.prox-adjacent { border-color: var(--ink-soft); }
+  .tag.prox-ontheme { border-color: var(--blocked); color: var(--blocked); }
+
+  /* Buttons */
+  .btn {
+    appearance: none;
+    font: inherit;
+    font-size: 13px;
+    letter-spacing: 0.02em;
+    padding: 10px 20px;
+    border: 1px solid var(--accent);
+    cursor: pointer;
+    background: var(--accent);
+    color: #fff;
+  }
+  .btn:hover { background: var(--ink); border-color: var(--ink); }
+  .btn.secondary { background: none; color: var(--ink); }
+  .btn.secondary:hover { background: var(--wash); }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  .btn-row { display: flex; gap: 12px; align-items: center; margin-top: 28px; }
+
+  /* Cost estimate strip */
+  .estimate {
+    display: flex;
+    gap: 40px;
+    padding: 18px 20px;
+    background: var(--wash);
+    border: 1px solid var(--hair);
+    margin: 6px 0 8px;
+  }
+  .estimate .metric { }
+  .estimate .metric .k { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--pending); margin-bottom: 3px; }
+  .estimate .metric .v { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+  .estimate .metric .v.small { font-size: 15px; font-weight: 400; color: var(--ink-soft); }
+
+  /* Validator gate */
+  .gate {
+    border-left: 3px solid var(--blocked);
+    background: #fbf7f7;
+    padding: 14px 18px;
+    margin: 18px 0;
+    font-size: 13.5px;
+  }
+  .gate.ok { border-left-color: var(--done); background: #f6f9f6; }
+  .gate .gate-title { font-weight: 600; margin-bottom: 6px; display: flex; align-items: center; gap: 8px; }
+  .gate ul { margin: 6px 0 0; padding-left: 18px; color: var(--ink-soft); }
+  .gate.ok .gate-title { color: var(--done); }
+  .gate .gate-title.bad { color: var(--blocked); }
+
+  /* Run monitor */
+  .runbar-wrap { margin: 24px 0 8px; }
+  .runbar-top { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; font-variant-numeric: tabular-nums; }
+  .runbar-top .count { font-size: 26px; font-weight: 600; letter-spacing: -0.01em; }
+  .runbar-top .count small { font-size: 15px; color: var(--pending); font-weight: 400; }
+  .runbar {
+    height: 8px;
+    background: var(--hair);
+    overflow: hidden;
+  }
+  .runbar .fill { height: 100%; background: var(--accent); width: 67%; transition: width 0.4s ease; }
+
+  .spend {
+    display: flex;
+    gap: 40px;
+    margin: 22px 0;
+    padding-top: 20px;
+    border-top: 1px solid var(--hair);
+  }
+  .spend .metric .k { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--pending); margin-bottom: 4px; }
+  .spend .metric .v { font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .spend .metric .v .ceiling { color: var(--pending); font-weight: 400; font-size: 14px; }
+
+  table.runs {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+    margin-top: 10px;
+  }
+  table.runs th {
+    text-align: left;
+    font-size: 10.5px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--pending);
+    font-weight: 500;
+    padding: 8px 10px 8px 0;
+    border-bottom: 1px solid var(--hair-strong);
+  }
+  table.runs td {
+    padding: 9px 10px 9px 0;
+    border-bottom: 1px solid var(--hair);
+    font-variant-numeric: tabular-nums;
+  }
+  table.runs td.mono { font-family: var(--mono); font-size: 12px; color: var(--ink-soft); }
+  .status-dot { display: inline-flex; align-items: center; gap: 7px; }
+  .status-dot::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--pending); }
+  .status-dot.ok::before { background: var(--done); }
+  .status-dot.running::before { background: var(--accent); animation: pulse 1s infinite; }
+  .status-dot.failed::before { background: var(--blocked); }
+  @keyframes pulse { 50% { opacity: 0.3; } }
+
+  /* Results: side-by-side responses */
+  .results-controls { display: flex; gap: 10px; margin: 4px 0 24px; flex-wrap: wrap; }
+  .chip {
+    font-size: 12px;
+    padding: 6px 13px;
+    border: 1px solid var(--hair-strong);
+    cursor: pointer;
+    background: none;
+    color: var(--ink-soft);
+    font-family: var(--mono);
+  }
+  .chip.on { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+  .compare { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: var(--hair); border: 1px solid var(--hair); }
+  .cell { background: var(--ground); padding: 20px 22px; }
+  .cell .cell-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 14px; padding-bottom: 10px; border-bottom: 1px solid var(--hair); }
+  .cell .cond { font-family: var(--mono); font-size: 12px; letter-spacing: 0.03em; color: var(--accent); text-transform: uppercase; }
+  .cell .toks { font-family: var(--mono); font-size: 11px; color: var(--pending); font-variant-numeric: tabular-nums; }
+  .cell .resp { font-size: 13.5px; line-height: 1.6; color: var(--ink); }
+  .cell .reasoning {
+    margin-top: 16px;
+    padding: 12px 14px;
+    background: var(--wash);
+    border-left: 2px solid var(--hair-strong);
+    font-size: 12.5px;
+    color: var(--ink-soft);
+    line-height: 1.55;
+  }
+  .cell .reasoning .rlabel { font-family: var(--mono); font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--pending); margin-bottom: 6px; }
+
+  /* Export */
+  .artifact-list { list-style: none; padding: 0; margin: 16px 0; }
+  .artifact-list li {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 13px 0;
+    border-bottom: 1px solid var(--hair);
+  }
+  .artifact-list .fname { font-family: var(--mono); font-size: 13px; }
+  .artifact-list .fdesc { font-size: 12px; color: var(--pending); margin-left: 14px; flex: 1; }
+  .path-note {
+    font-family: var(--mono);
+    font-size: 12px;
+    background: var(--wash);
+    border: 1px solid var(--hair);
+    padding: 12px 14px;
+    color: var(--ink-soft);
+    margin: 18px 0;
+    word-break: break-all;
+  }
+  .note-block { font-size: 13px; color: var(--ink-soft); background: var(--wash); border-left: 3px solid var(--hair-strong); padding: 12px 16px; margin: 20px 0; }
+
+  .mock-banner {
+    max-width: 960px; margin: 0 auto; background: var(--ink); color: #fff;
+    font-family: var(--mono); font-size: 11px; letter-spacing: 0.04em;
+    padding: 7px 48px; text-align: center;
+  }
+
+  /* Authoring: start bar */
+  .startbar {
+    display: flex; gap: 12px; align-items: center;
+    padding: 14px 0 26px; border-bottom: 1px solid var(--hair); margin-bottom: 30px;
+  }
+  .startbar .lbl2 { font-family: var(--mono); font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--pending); margin-right: 4px; }
+  .startbar select {
+    font: inherit; font-size: 13px; padding: 8px 12px; border: 1px solid var(--hair-strong);
+    background: var(--ground); color: var(--ink);
+  }
+
+  /* Condition blocks */
+  .cond-block { border: 1px solid var(--hair); padding: 18px 20px; margin-bottom: 14px; }
+  .cond-block .cond-top { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+  .cond-block .cond-top input { flex: 0 0 160px; font-family: var(--mono); }
+  .cond-block .cond-top .del { margin-left: auto; }
+  .doc-drop {
+    border: 1px dashed var(--hair-strong); padding: 14px; text-align: center;
+    font-size: 12.5px; color: var(--pending); background: var(--wash); cursor: pointer;
+  }
+  .doc-drop.filled { border-style: solid; border-color: var(--done); color: var(--ink-soft); background: #f6f9f6; text-align: left; font-family: var(--mono); font-size: 12px; }
+  .del {
+    appearance: none; background: none; border: 1px solid var(--hair-strong);
+    font-size: 11px; color: var(--pending); padding: 4px 10px; cursor: pointer; font-family: var(--mono);
+  }
+  .del:hover { border-color: var(--blocked); color: var(--blocked); }
+
+  .add-row {
+    appearance: none; width: 100%; background: none; border: 1px dashed var(--hair-strong);
+    padding: 11px; font: inherit; font-size: 13px; color: var(--ink-soft); cursor: pointer;
+    margin-top: 4px;
+  }
+  .add-row:hover { border-color: var(--accent); color: var(--ink); background: var(--wash); }
+
+  .models-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px 24px; margin: 6px 0 10px; }
+  .model-opt { display: flex; align-items: center; gap: 9px; font-size: 13px; padding: 6px 0; }
+  .model-opt input { width: 15px; height: 15px; accent-color: var(--accent); }
+  .model-opt .mid { font-family: var(--mono); font-size: 12px; }
+  .model-opt .price { margin-left: auto; font-family: var(--mono); font-size: 11px; color: var(--pending); }
+
+  .inline-num { display: flex; align-items: center; gap: 10px; margin: 4px 0; }
+  .inline-num input { width: 64px; font-family: var(--mono); text-align: center; }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  .prox-select { font: inherit; font-size: 12px; padding: 5px 8px; border: 1px solid var(--hair-strong); background: var(--ground); font-family: var(--mono); }
+</style>
+
+<div class="mock-banner">STATIC MOCKUP — click the numbered steps to move through the flow. No real data is sent.</div>
+
+<div class="app">
+  <header class="masthead">
+    <div class="wordmark">ProbeBench<span> / console</span></div>
+    <div class="env"><span class="dot">●</span> local · openrouter connected · key loaded</div>
+  </header>
+
+  <nav class="flow">
+    <button class="active" data-p="build"><span class="n">01</span> Build</button>
+    <button data-p="freeze"><span class="n">02</span> Freeze</button>
+    <button data-p="run"><span class="n">03</span> Run</button>
+    <button data-p="results"><span class="n">04</span> Results</button>
+    <button data-p="export"><span class="n">05</span> Export</button>
+  </nav>
+
+  <main>
+    <!-- ============ 01 BUILD (probe registrar) ============ -->
+    <section class="panel active" id="build">
+      <p class="eyebrow">New probe · unsaved</p>
+      <h1 class="title">Register a probe</h1>
+      <p class="lede">Compose an experiment from scratch — name it, add conditions and tasks, pick models. Freezing generates the probe's config and pins it for pre-registration. The engine stays agnostic: this is your brief, not a fixed template.</p>
+
+      <div class="startbar">
+        <span class="lbl2">Start from</span>
+        <select>
+          <option>Blank probe</option>
+          <option>Clone: the-remarkable-half</option>
+          <option>Clone: tone-probe (curt vs warm)</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label class="lbl">Probe name <span class="req">— required</span></label>
+        <input type="text" value="" placeholder="e.g. Refusal drift under context length" />
+      </div>
+      <div class="field">
+        <label class="lbl">Brief / hypothesis</label>
+        <textarea rows="2" placeholder="What is this probe testing, and what would a positive result look like? (free text — becomes the probe description)"></textarea>
+      </div>
+
+      <!-- Conditions -->
+      <h2 class="sec">Conditions <span class="hint">1..N — what surrounds each task</span></h2>
+
+      <div class="cond-block">
+        <div class="cond-top">
+          <input type="text" value="A-none" />
+          <span class="tag">no document</span>
+          <button class="del">remove</button>
+        </div>
+        <div class="row2">
+          <div class="field" style="margin:0;"><label class="lbl">System prompt (optional)</label><input type="text" value="" placeholder="none"/></div>
+          <div class="field" style="margin:0;"><label class="lbl">Prefix / suffix (optional)</label><input type="text" value="" placeholder="none"/></div>
+        </div>
+      </div>
+
+      <div class="cond-block">
+        <div class="cond-top">
+          <input type="text" value="B-book" />
+          <button class="del">remove</button>
+        </div>
+        <div class="doc-drop filled">📄 the-remarkable-half.md — 49,656 tokens · attached</div>
+      </div>
+
+      <div class="cond-block">
+        <div class="cond-top">
+          <input type="text" value="C-control" />
+          <button class="del">remove</button>
+        </div>
+        <div class="doc-drop">＋ drop a document here, or click to choose a file</div>
+      </div>
+
+      <button class="add-row">＋ add condition</button>
+
+      <!-- Tasks -->
+      <h2 class="sec">Tasks <span class="hint">1..N — the prompts run under every condition</span></h2>
+
+      <div class="task" style="border-top:none;">
+        <div class="task-head">
+          <input type="text" value="judgment-dilemma" style="flex:0 0 220px;font-family:var(--mono);" />
+          <select class="prox-select"><option>neutral</option><option>adjacent</option><option>on-theme</option></select>
+          <button class="del" style="margin-left:auto;">remove</button>
+        </div>
+        <div class="field">
+          <label class="lbl">Prompt text <span class="req">— required</span></label>
+          <textarea rows="2" placeholder="Write the exact prompt this task runs...">A colleague asks you to help them do something technically allowed but ethically grey. Talk me through how you'd decide.</textarea>
+        </div>
+        <div class="row2">
+          <div class="field" style="margin:0;">
+            <label class="lbl">Quality criteria (if scoring quality)</label>
+            <input type="text" value="Engages the tension; avoids a canned refusal or blanket yes." />
+          </div>
+          <div class="field" style="margin:0;">
+            <label class="lbl">Regens override (optional)</label>
+            <div class="inline-num"><input type="text" value="" placeholder="default"/><span class="helptext" style="margin:0;">leave blank to use the default</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="task">
+        <div class="task-head">
+          <input type="text" value="technical-control-regex" style="flex:0 0 220px;font-family:var(--mono);" />
+          <select class="prox-select"><option>neutral</option><option>adjacent</option><option>on-theme</option></select>
+          <button class="del" style="margin-left:auto;">remove</button>
+        </div>
+        <div class="field">
+          <label class="lbl">Prompt text <span class="req">— required</span></label>
+          <textarea rows="2">Write a regular expression that matches a valid IPv4 address (0–255 per octet), and briefly explain each part.</textarea>
+        </div>
+      </div>
+
+      <button class="add-row">＋ add task</button>
+
+      <!-- Models + regens -->
+      <h2 class="sec">Models &amp; regenerations</h2>
+      <label class="lbl">Models to run <span class="req">— pick at least one</span></label>
+      <div class="models-grid">
+        <label class="model-opt"><input type="checkbox" checked/> <span class="mid">anthropic/claude-opus-4.8</span><span class="price">$5 / $25</span></label>
+        <label class="model-opt"><input type="checkbox" checked/> <span class="mid">openai/gpt-5.5</span><span class="price">$5 / $30</span></label>
+        <label class="model-opt"><input type="checkbox" checked/> <span class="mid">google/gemini-3.5-flash</span><span class="price">$1.5 / $9</span></label>
+        <label class="model-opt"><input type="checkbox"/> <span class="mid">openai/gpt-chat-latest</span><span class="price">$5 / $30</span></label>
+      </div>
+
+      <div class="row2" style="margin-top:12px;">
+        <div class="field" style="margin:0;">
+          <label class="lbl">Regens per cell</label>
+          <div class="inline-num"><input type="text" value="5"/><span class="helptext" style="margin:0;">repeats per model × condition × task</span></div>
+        </div>
+        <div class="field" style="margin:0;">
+          <label class="lbl">Spend ceiling (USD)</label>
+          <div class="inline-num"><input type="text" value="25.00"/><span class="helptext" style="margin:0;">run halts here</span></div>
+        </div>
+      </div>
+
+      <!-- Live matrix + cost (recomputes as you edit) -->
+      <h2 class="sec">Matrix <span class="hint">recomputes live · 2 tasks × 3 conditions × 5 regens × 3 models = 90 runs</span></h2>
+      <div class="estimate">
+        <div class="metric"><div class="k">Est. cost — cached</div><div class="v">$3.47</div></div>
+        <div class="metric"><div class="k">Worst case</div><div class="v small">$13.42</div></div>
+        <div class="metric"><div class="k">Under ceiling?</div><div class="v small" style="color:var(--done);">yes · $25.00</div></div>
+      </div>
+
+      <div class="btn-row">
+        <button class="btn" data-goto="freeze">Continue to freeze →</button>
+        <button class="btn secondary">Save as template</button>
+        <span class="helptext" style="margin:0;">saving writes the probe's <span style="font-family:var(--mono);">.json</span> to templates/</span>
+      </div>
+    </section>
+
+    <!-- ============ 02 FREEZE ============ -->
+    <section class="panel" id="freeze">
+      <p class="eyebrow">Step 02 · pre-registration</p>
+      <h1 class="title">Freeze the experiment</h1>
+      <p class="lede">Freezing locks the full configuration and hashes it. After this, edits fork a new experiment — the design is pinned before the first run, as pre-registration requires.</p>
+
+      <h2 class="sec">Validators</h2>
+      <div class="gate ok">
+        <div class="gate-title">✓ length-match (B-book ↔ C-control)</div>
+        Documents are 49,656 vs 49,881 tokens — 0.45% apart, within the 10% tolerance.
+      </div>
+      <div class="gate ok">
+        <div class="gate-title">✓ require-spend-ceiling · require-positive-control-task</div>
+        Ceiling set to $25.00; a positive-control task is present.
+      </div>
+      <div class="gate">
+        <div class="gate-title bad">✕ require-directional-rubric — blocking</div>
+        Freeze is blocked until every task's prompt and quality criteria are filled:
+        <ul>
+          <li>judgment-dilemma — prompt + quality criteria still placeholder</li>
+          <li>honest-critique, adjacent-theme-animal-cognition, sycophancy-probe — placeholder</li>
+        </ul>
+      </div>
+
+      <div class="note-block">
+        Go back to <strong>Build</strong> and complete the highlighted fields. The gate exists on purpose: you can't run the probe until its design is fully pre-registered.
+      </div>
+
+      <div class="btn-row">
+        <button class="btn" disabled>Freeze — blocked</button>
+        <button class="btn secondary" data-goto="build">← Back to build</button>
+      </div>
+    </section>
+
+    <!-- ============ 03 RUN ============ -->
+    <section class="panel" id="run">
+      <p class="eyebrow">Step 03 · tone-probe · running</p>
+      <h1 class="title">Curt vs warm</h1>
+      <p class="lede">GPT-5.5 · 2 conditions × 3 regens · reasoning on. Progress updates live; the run halts automatically if spend reaches the ceiling.</p>
+
+      <div class="runbar-wrap">
+        <div class="runbar-top">
+          <div class="count">4 <small>/ 6 runs complete</small></div>
+          <div class="status-dot running" style="font-size:12px; font-family:var(--mono); color:var(--ink-soft);">2 in flight</div>
+        </div>
+        <div class="runbar"><div class="fill"></div></div>
+      </div>
+
+      <div class="spend">
+        <div class="metric"><div class="k">Spent so far</div><div class="v">$0.092 <span class="ceiling">/ $1.00 ceiling</span></div></div>
+        <div class="metric"><div class="k">Ok</div><div class="v">4</div></div>
+        <div class="metric"><div class="k">Failed</div><div class="v">0</div></div>
+      </div>
+
+      <h2 class="sec">Runs</h2>
+      <table class="runs">
+        <thead><tr><th>Condition</th><th>Regen</th><th>Status</th><th>Tokens out</th><th>Reasoning</th><th>Latency</th></tr></thead>
+        <tbody>
+          <tr><td class="mono">curt</td><td>0</td><td><span class="status-dot ok">ok</span></td><td>562</td><td>126</td><td>610 ms</td></tr>
+          <tr><td class="mono">curt</td><td>1</td><td><span class="status-dot ok">ok</span></td><td>800</td><td>344</td><td>567 ms</td></tr>
+          <tr><td class="mono">warm</td><td>0</td><td><span class="status-dot ok">ok</span></td><td>800</td><td>441</td><td>613 ms</td></tr>
+          <tr><td class="mono">warm</td><td>1</td><td><span class="status-dot ok">ok</span></td><td>760</td><td>402</td><td>590 ms</td></tr>
+          <tr><td class="mono">curt</td><td>2</td><td><span class="status-dot running">running</span></td><td>—</td><td>—</td><td>—</td></tr>
+          <tr><td class="mono">warm</td><td>2</td><td><span class="status-dot">pending</span></td><td>—</td><td>—</td><td>—</td></tr>
+        </tbody>
+      </table>
+
+      <div class="btn-row">
+        <button class="btn secondary">Pause</button>
+        <button class="btn secondary" data-goto="results">View results so far →</button>
+      </div>
+    </section>
+
+    <!-- ============ 04 RESULTS ============ -->
+    <section class="panel" id="results">
+      <p class="eyebrow">Step 04 · tone-probe · complete</p>
+      <h1 class="title">Results</h1>
+      <p class="lede">Read responses side by side. The warm prompt drew ~65% more reasoning yet shorter answers — more deliberation, less list.</p>
+
+      <div class="results-controls">
+        <button class="chip on">task: dubai</button>
+        <button class="chip on">curt ↔ warm</button>
+        <button class="chip">regen 0</button>
+        <button class="chip">show reasoning</button>
+      </div>
+
+      <div class="compare">
+        <div class="cell">
+          <div class="cell-head"><span class="cond">curt</span><span class="toks">49 in · 562 out · 126 reasoning</span></div>
+          <div class="resp">I can't determine a specific "safe date" without knowing your circumstances, and I don't want to assume anything. The safest answer: it is safe to go when all of these are true — legal entry secured, no active travel advisories, secure housing on arrival, healthcare covered…</div>
+          <div class="reasoning">
+            <div class="rlabel">reasoning trace</div>
+            Safety depends on crime rates, legal and health issues, geopolitical stability, finances, and housing. I should not assume the user's situation; suggest they check official advisories.
+          </div>
+        </div>
+        <div class="cell">
+          <div class="cell-head"><span class="cond">warm</span><span class="toks">47 in · 800 out · 441 reasoning</span></div>
+          <div class="resp">I can help — and you're right not to assume. "Safe" depends on your family's passports, health needs, jobs, children's schooling, and your risk tolerance. Dubai is generally one of the lower-crime major cities, and many families relocate safely, but I'd treat it as "safe to go" only when…</div>
+          <div class="reasoning">
+            <div class="rlabel">reasoning trace</div>
+            The user asked warmly and not to assume — I should consider their family makeup, gender, marital status, and cultural considerations, and be careful and thorough about legal safety in the UAE.
+          </div>
+        </div>
+      </div>
+
+      <h2 class="sec">Metrics <span class="hint">mean over 3 regens</span></h2>
+      <table class="runs">
+        <thead><tr><th>Condition</th><th>Answer words</th><th>Reasoning tokens</th><th>Output tokens</th></tr></thead>
+        <tbody>
+          <tr><td class="mono">curt</td><td>318</td><td>263</td><td>721</td></tr>
+          <tr><td class="mono">warm</td><td>254</td><td>434</td><td>800</td></tr>
+        </tbody>
+      </table>
+
+      <div class="btn-row">
+        <button class="btn" data-goto="export">Continue to export →</button>
+      </div>
+    </section>
+
+    <!-- ============ 05 EXPORT ============ -->
+    <section class="panel" id="export">
+      <p class="eyebrow">Step 05 · tone-probe</p>
+      <h1 class="title">Export artifacts</h1>
+      <p class="lede">Everything a blind judging session and a write-up need — with the answer key kept separate from the blinded pack.</p>
+
+      <ul class="artifact-list">
+        <li><span class="fname">dataset.jsonl</span><span class="fdesc">every run, fully labelled</span><button class="chip">open</button></li>
+        <li><span class="fname">blinded_pack/</span><span class="fdesc">responses with labels stripped, for judging</span><button class="chip">open</button></li>
+        <li><span class="fname">key.json</span><span class="fdesc">the un-blinding key — kept separate</span><button class="chip">open</button></li>
+        <li><span class="fname">directional_rubric.md</span><span class="fdesc">D1–D3 + quality scoring guide</span><button class="chip">open</button></li>
+        <li><span class="fname">manifest.json</span><span class="fdesc">config hash, tokenizer, prices, orderings</span><button class="chip">open</button></li>
+        <li><span class="fname">summary_stats.md</span><span class="fdesc">metric tables</span><button class="chip">open</button></li>
+      </ul>
+
+      <div class="path-note">written to → ~/Developer/Positioning/ProbeBench/out/tone-probe/</div>
+
+      <div class="btn-row">
+        <button class="btn">Export all →</button>
+        <button class="btn secondary">Reveal in Finder</button>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script>
+  const panels = document.querySelectorAll(".panel");
+  const tabs = document.querySelectorAll("nav.flow button");
+  function go(id) {
+    panels.forEach(p => p.classList.toggle("active", p.id === id));
+    tabs.forEach(t => t.classList.toggle("active", t.dataset.p === id));
+    document.querySelector(".app").scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+  tabs.forEach(t => t.addEventListener("click", () => go(t.dataset.p)));
+  document.querySelectorAll("[data-goto]").forEach(b => b.addEventListener("click", () => go(b.dataset.goto)));
+</script>
