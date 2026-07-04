@@ -1,0 +1,17 @@
+ProbeBench smoke-test results — 2 runs
+==================================================
+
+RUN 1  (regen 1)
+  model    : google/gemini-3.5-flash-20260519
+  question : coffee (task "coffee")
+  answer   : A great cup of coffee comes from the perfect harmony of freshly roasted, high-quality beans, a precise grind, and clean water brewed at the correct temperature.
+  tokens   : 12 in, 32 out
+  latency  : 936 ms
+
+RUN 2  (regen 0)
+  model    : google/gemini-3.5-flash-20260519
+  question : coffee (task "coffee")
+  answer   : A great cup of coffee comes from the perfect harmony of freshly roasted, high-quality beans, a precise grind size, and clean, temperature-controlled water brewed with care.
+  tokens   : 12 in, 35 out
+  latency  : 983 ms
+

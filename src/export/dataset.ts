@@ -17,6 +17,8 @@ export interface DatasetRow {
   regenIndex: number
   status: string
   responseText: string | null
+  /** The model's reasoning/thinking trace ('' when none, null when never executed). */
+  reasoning: string | null
   usage: unknown
   latencyMs: number | null
   providerRequestId: string | null
@@ -31,6 +33,7 @@ interface DatasetJoinRow {
   regen_index: number
   status: string
   response_text: string | null
+  reasoning_text: string | null
   usage_json: string | null
   latency_ms: number | null
   provider_request_id: string | null
@@ -46,8 +49,8 @@ export function collectDataset(db: Database.Database, experimentId: string): Dat
   const rows = db
     .prepare(
       `SELECT r.id, r.experiment_id, r.model, c.label AS condition_label, r.task_id,
-              r.regen_index, r.status, r.response_text, r.usage_json, r.latency_ms,
-              r.provider_request_id
+              r.regen_index, r.status, r.response_text, r.reasoning_text, r.usage_json,
+              r.latency_ms, r.provider_request_id
          FROM runs r
          JOIN conditions c ON c.id = r.condition_id
         WHERE r.experiment_id = ?
@@ -64,6 +67,7 @@ export function collectDataset(db: Database.Database, experimentId: string): Dat
     regenIndex: r.regen_index,
     status: r.status,
     responseText: r.response_text,
+    reasoning: r.reasoning_text,
     usage: r.usage_json == null ? null : JSON.parse(r.usage_json),
     latencyMs: r.latency_ms,
     providerRequestId: r.provider_request_id,

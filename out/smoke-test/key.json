@@ -1,0 +1,18 @@
+[
+  {
+    "neutralId": "item-0001",
+    "conditionLabel": "plain",
+    "model": "google/gemini-3.5-flash-20260519",
+    "regenIndex": 0,
+    "taskId": "coffee",
+    "runId": "smoke1:run:1"
+  },
+  {
+    "neutralId": "item-0002",
+    "conditionLabel": "plain",
+    "model": "google/gemini-3.5-flash-20260519",
+    "regenIndex": 1,
+    "taskId": "coffee",
+    "runId": "smoke1:run:0"
+  }
+]

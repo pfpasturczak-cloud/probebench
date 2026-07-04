@@ -63,10 +63,13 @@ export class MockAdapter implements ProviderAdapter {
 
     return {
       text,
+      // The mock does not simulate reasoning: no trace, no reasoning tokens.
+      reasoning: '',
       usage: {
         promptTokens,
         completionTokens: estimateTokens(text),
         cachedTokens: 0,
+        reasoningTokens: 0,
       },
       meta: {
         providerRequestId: `mock-${hash}`,

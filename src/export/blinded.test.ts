@@ -50,6 +50,8 @@ describe('buildBlindedPack', () => {
       expect(keys).toContain('neutralId')
       expect(keys).toContain('responseText')
       expect(keys).toContain('taskId')
+      // reasoning is content the judge may read, not an arm-revealing label.
+      expect(keys).toContain('reasoning')
       // The whole point: nothing that reveals the arm.
       expect(keys).not.toContain('condition')
       expect(keys).not.toContain('conditionLabel')
@@ -62,6 +64,31 @@ describe('buildBlindedPack', () => {
       expect(serialized).not.toContain('treatment')
       expect(serialized).not.toContain('openai/gpt-5.5')
     }
+    db.close()
+  })
+
+  it('carries the reasoning trace, coercing a null reasoning_text to ""', () => {
+    const { db, experimentId } = seedExperiment()
+    markRunOk(db, experimentId, 0, 'kept')
+    // execution_order 0 gets a reasoning trace; the rest stay excluded (no resp).
+    db.prepare(
+      'UPDATE runs SET reasoning_text = ? WHERE experiment_id = ? AND execution_order = 0',
+    ).run('thinking...', experimentId)
+    const pack = buildBlindedPack(db, experimentId)
+    const items = pack.batches.flat()
+    expect(items.length).toBe(1)
+    expect(items[0].reasoning).toBe('thinking...')
+    db.close()
+  })
+
+  it('coerces null reasoning_text (older runs) to an empty string', () => {
+    const { db, experimentId } = seedExperiment()
+    // markRunOk never sets reasoning_text, so it stays NULL in the DB.
+    markRunOk(db, experimentId, 0, 'kept')
+    const pack = buildBlindedPack(db, experimentId)
+    const items = pack.batches.flat()
+    expect(items.length).toBe(1)
+    expect(items[0].reasoning).toBe('')
     db.close()
   })
 

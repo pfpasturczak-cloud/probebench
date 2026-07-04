@@ -94,11 +94,24 @@ export const RubricSchema = z.object({
   quality: QualityRubricSchema,
 })
 
+/**
+ * Optional reasoning ("thinking") request. When set, the provider is asked to
+ * emit its reasoning trace (where the model supports it). `effort` is the
+ * OpenAI-style control; `maxTokens` is the Anthropic-style budget (set one, not
+ * both). `exclude` runs reasoning but keeps it out of the response.
+ */
+export const ReasoningSchema = z.object({
+  effort: z.enum(['minimal', 'low', 'medium', 'high', 'xhigh', 'max']).optional(),
+  maxTokens: z.int().positive().optional(),
+  exclude: z.boolean().optional(),
+})
+
 export const ParamsSchema = z.object({
   // 0 is a valid (common) temperature, so floor at 0 — not .positive().
   temperature: z.number().min(0).max(2),
   maxTokens: z.int().positive(),
   topP: z.number().min(0).max(1).optional(),
+  reasoning: ReasoningSchema.optional(),
 })
 
 export const ValidatorRefSchema = z.object({

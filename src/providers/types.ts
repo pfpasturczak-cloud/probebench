@@ -24,7 +24,13 @@ export interface GenerateRequest {
   /** The task turn, already wrapped with any prefix/suffix by the caller. */
   userContent: string
   /** Sampling parameters applied to this request. */
-  params: { temperature: number; maxTokens: number; topP?: number }
+  params: {
+    temperature: number
+    maxTokens: number
+    topP?: number
+    /** Optional reasoning ("thinking") request; providers that support it emit a trace. */
+    reasoning?: { effort?: string; maxTokens?: number; exclude?: boolean }
+  }
   /** Optional determinism seed; providers that support it echo it via meta.seedApplied. */
   seed?: number
 }
@@ -37,12 +43,16 @@ export interface GenerateUsage {
   completionTokens: number
   /** Prompt tokens served from provider-side cache (0 when not cached). */
   cachedTokens: number
+  /** Reasoning ("thinking") tokens, when the model emitted a reasoning trace (0 otherwise). */
+  reasoningTokens: number
 }
 
 /** The result of a single generation. */
 export interface GenerateResult {
   /** The generated text. */
   text: string
+  /** The model's reasoning/thinking trace, when emitted (empty string otherwise). */
+  reasoning: string
   /** Token usage accounting. */
   usage: GenerateUsage
   /** Provider- and request-level metadata for logging and export. */

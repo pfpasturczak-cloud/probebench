@@ -12,11 +12,16 @@ const DEFAULT_BATCH_CHAR_BUDGET = 200_000
  * judge sees the response text and the task it answers (the rubric question is
  * per-task context), but NOTHING that reveals the experimental arm — no
  * condition, no model, no regen index, not even the real run id.
+ *
+ * `reasoning` is the model's thinking trace. It is CONTENT the judge may read
+ * (same category as `responseText`), not an arm-revealing label — it carries no
+ * condition/model/regen information.
  */
 export interface BlindedItem {
   neutralId: string
   taskId: string
   responseText: string
+  reasoning: string
 }
 
 /**
@@ -45,6 +50,7 @@ interface OkRunRow {
   task_id: string
   regen_index: number
   response_text: string
+  reasoning_text: string | null
 }
 
 /**
@@ -75,7 +81,7 @@ export function buildBlindedPack(
   const rows = db
     .prepare(
       `SELECT r.id, r.model, c.label AS condition_label, r.task_id, r.regen_index,
-              r.response_text
+              r.response_text, r.reasoning_text
          FROM runs r
          JOIN conditions c ON c.id = r.condition_id
         WHERE r.experiment_id = ? AND r.status = 'ok'
@@ -94,7 +100,13 @@ export function buildBlindedPack(
   const key: KeyEntry[] = []
   shuffled.forEach((r, i) => {
     const neutralId = `item-${String(i + 1).padStart(width, '0')}`
-    items.push({ neutralId, taskId: r.task_id, responseText: r.response_text })
+    items.push({
+      neutralId,
+      taskId: r.task_id,
+      responseText: r.response_text,
+      // Older runs predate reasoning capture; coerce null to ''.
+      reasoning: r.reasoning_text ?? '',
+    })
     key.push({
       neutralId,
       conditionLabel: r.condition_label,

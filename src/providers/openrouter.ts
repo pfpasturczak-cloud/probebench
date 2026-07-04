@@ -45,13 +45,14 @@ interface OpenRouterResponse {
   model?: string
   choices: {
     finish_reason: string
-    message: { content: string }
+    message: { content: string; reasoning?: string }
   }[]
   usage: {
     prompt_tokens: number
     completion_tokens: number
     total_tokens: number
     prompt_tokens_details?: { cached_tokens?: number }
+    completion_tokens_details?: { reasoning_tokens?: number }
   }
 }
 
@@ -113,6 +114,22 @@ export class OpenRouterAdapter implements ProviderAdapter {
     if (this.supports.cacheControl && req.documents.length > 0) {
       body.cache_control = { type: 'ephemeral' }
     }
+    // Reasoning ("thinking") is opt-in. Map our config fields onto OpenRouter's
+    // `reasoning` object, mapping `maxTokens` -> `max_tokens`, and include only
+    // the sub-fields that were actually set.
+    if (req.params.reasoning !== undefined) {
+      const reasoning: Record<string, unknown> = {}
+      if (req.params.reasoning.effort !== undefined) {
+        reasoning.effort = req.params.reasoning.effort
+      }
+      if (req.params.reasoning.maxTokens !== undefined) {
+        reasoning.max_tokens = req.params.reasoning.maxTokens
+      }
+      if (req.params.reasoning.exclude !== undefined) {
+        reasoning.exclude = req.params.reasoning.exclude
+      }
+      body.reasoning = reasoning
+    }
 
     const start = this.now()
     const response = await this.fetchImpl(OPENROUTER_CHAT_URL, {
@@ -136,10 +153,12 @@ export class OpenRouterAdapter implements ProviderAdapter {
 
     return {
       text: choice?.message.content ?? '',
+      reasoning: choice?.message.reasoning ?? '',
       usage: {
         promptTokens: data.usage.prompt_tokens,
         completionTokens: data.usage.completion_tokens,
         cachedTokens: data.usage.prompt_tokens_details?.cached_tokens ?? 0,
+        reasoningTokens: data.usage.completion_tokens_details?.reasoning_tokens ?? 0,
       },
       meta: {
         providerRequestId: data.id,

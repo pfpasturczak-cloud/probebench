@@ -39,6 +39,20 @@ describe('collectDataset', () => {
     expect(pending.usage).toBeNull()
     db.close()
   })
+
+  it('carries the reasoning trace from reasoning_text (null when absent)', () => {
+    const { db, experimentId } = seedExperiment()
+    markRunOk(db, experimentId, 0, 'answer')
+    db.prepare(
+      'UPDATE runs SET reasoning_text = ? WHERE experiment_id = ? AND execution_order = 0',
+    ).run('thinking hard', experimentId)
+    const rows = collectDataset(db, experimentId)
+    const withReasoning = rows.find((r) => r.responseText === 'answer')!
+    expect(withReasoning.reasoning).toBe('thinking hard')
+    const pending = rows.find((r) => r.status === 'pending')!
+    expect(pending.reasoning).toBeNull()
+    db.close()
+  })
 })
 
 describe('writeDatasetJsonl', () => {
@@ -57,6 +71,8 @@ describe('writeDatasetJsonl', () => {
       expect(typeof obj.runId).toBe('string')
       expect(typeof obj.conditionLabel).toBe('string')
       expect(obj.experimentId).toBe(experimentId)
+      // The reasoning field is carried in the exported record.
+      expect('reasoning' in obj).toBe(true)
     }
     db.close()
   })

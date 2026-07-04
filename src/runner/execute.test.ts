@@ -185,6 +185,10 @@ describe('executeRun', () => {
     expect(usage).toHaveProperty('promptTokens')
     expect(usage).toHaveProperty('completionTokens')
     expect(usage).toHaveProperty('cachedTokens')
+    expect(usage).toHaveProperty('reasoningTokens')
+    // MockAdapter emits no reasoning trace / tokens.
+    expect(usage.reasoningTokens).toBe(0)
+    expect(row.reasoning_text).toBe('')
     expect(row.latency_ms).toBe(7)
     expect(typeof row.provider_request_id).toBe('string')
     expect(row.seed_applied).toBe(1)

@@ -63,6 +63,7 @@ CREATE TABLE IF NOT EXISTS runs (
   seed                INTEGER,
   seed_applied        INTEGER,                  -- boolean 0/1
   response_text       TEXT,
+  reasoning_text      TEXT,                    -- model reasoning/thinking trace ('' when none)
   usage_json          TEXT,
   latency_ms          INTEGER,
   provider_request_id TEXT,

@@ -137,6 +137,7 @@ export async function executeRun(
         `UPDATE runs
             SET status = 'ok',
                 response_text = ?,
+                reasoning_text = ?,
                 usage_json = ?,
                 latency_ms = ?,
                 provider_request_id = ?,
@@ -147,10 +148,12 @@ export async function executeRun(
           WHERE id = ?`,
       ).run(
         result.text,
+        result.reasoning,
         JSON.stringify({
           promptTokens: result.usage.promptTokens,
           completionTokens: result.usage.completionTokens,
           cachedTokens: result.usage.cachedTokens,
+          reasoningTokens: result.usage.reasoningTokens,
         }),
         result.meta.latencyMs,
         result.meta.providerRequestId,

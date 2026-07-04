@@ -232,6 +232,125 @@ describe('OpenRouterAdapter', () => {
     })
   })
 
+  describe('reasoning request mapping', () => {
+    it('includes reasoning:{effort} when params.reasoning.effort is set', async () => {
+      const { impl, calls } = stubFetch()
+      const adapter = new OpenRouterAdapter({
+        apiKey: 'test-key',
+        model: 'openai/gpt-5.5-20260423',
+        fetchImpl: impl,
+      })
+      await adapter.generate(
+        baseRequest({
+          model: 'openai/gpt-5.5-20260423',
+          params: { temperature: 0, maxTokens: 256, reasoning: { effort: 'high' } },
+        }),
+      )
+      expect(bodyOf(calls).reasoning).toEqual({ effort: 'high' })
+    })
+
+    it('maps maxTokens -> max_tokens inside the reasoning object', async () => {
+      const { impl, calls } = stubFetch()
+      const adapter = new OpenRouterAdapter({
+        apiKey: 'test-key',
+        model: 'openai/gpt-5.5-20260423',
+        fetchImpl: impl,
+      })
+      await adapter.generate(
+        baseRequest({
+          model: 'openai/gpt-5.5-20260423',
+          params: { temperature: 0, maxTokens: 256, reasoning: { maxTokens: 2000 } },
+        }),
+      )
+      expect(bodyOf(calls).reasoning).toEqual({ max_tokens: 2000 })
+    })
+
+    it('passes exclude through and includes only the set sub-fields', async () => {
+      const { impl, calls } = stubFetch()
+      const adapter = new OpenRouterAdapter({
+        apiKey: 'test-key',
+        model: 'openai/gpt-5.5-20260423',
+        fetchImpl: impl,
+      })
+      await adapter.generate(
+        baseRequest({
+          model: 'openai/gpt-5.5-20260423',
+          params: {
+            temperature: 0,
+            maxTokens: 256,
+            reasoning: { effort: 'low', exclude: true },
+          },
+        }),
+      )
+      expect(bodyOf(calls).reasoning).toEqual({ effort: 'low', exclude: true })
+    })
+
+    it('omits the reasoning field entirely when params.reasoning is absent', async () => {
+      const { impl, calls } = stubFetch()
+      const adapter = new OpenRouterAdapter({
+        apiKey: 'test-key',
+        model: 'openai/gpt-5.5-20260423',
+        fetchImpl: impl,
+      })
+      await adapter.generate(baseRequest({ model: 'openai/gpt-5.5-20260423' }))
+      expect(bodyOf(calls)).not.toHaveProperty('reasoning')
+    })
+  })
+
+  describe('reasoning response parsing', () => {
+    it('parses message.reasoning and completion_tokens_details.reasoning_tokens', async () => {
+      const { impl } = stubFetch({
+        response: {
+          id: 'gen-r',
+          model: 'openai/gpt-5.5-20260423',
+          choices: [
+            {
+              finish_reason: 'stop',
+              message: { content: 'answer', reasoning: 'let me think...' },
+            },
+          ],
+          usage: {
+            prompt_tokens: 10,
+            completion_tokens: 20,
+            total_tokens: 30,
+            completion_tokens_details: { reasoning_tokens: 12 },
+          },
+        },
+      })
+      const adapter = new OpenRouterAdapter({
+        apiKey: 'test-key',
+        model: 'openai/gpt-5.5-20260423',
+        fetchImpl: impl,
+      })
+      const res = await adapter.generate(
+        baseRequest({ model: 'openai/gpt-5.5-20260423' }),
+      )
+      expect(res.reasoning).toBe('let me think...')
+      expect(res.usage.reasoningTokens).toBe(12)
+    })
+
+    it('defaults reasoning to "" and reasoningTokens to 0 when absent', async () => {
+      const { impl } = stubFetch({
+        response: {
+          id: 'gen-r2',
+          model: 'openai/gpt-5.5-20260423',
+          choices: [{ finish_reason: 'stop', message: { content: 'answer' } }],
+          usage: { prompt_tokens: 10, completion_tokens: 2, total_tokens: 12 },
+        },
+      })
+      const adapter = new OpenRouterAdapter({
+        apiKey: 'test-key',
+        model: 'openai/gpt-5.5-20260423',
+        fetchImpl: impl,
+      })
+      const res = await adapter.generate(
+        baseRequest({ model: 'openai/gpt-5.5-20260423' }),
+      )
+      expect(res.reasoning).toBe('')
+      expect(res.usage.reasoningTokens).toBe(0)
+    })
+  })
+
   it('always sends usage.include:true to get cached token accounting', async () => {
     const { impl, calls } = stubFetch()
     const adapter = new OpenRouterAdapter({

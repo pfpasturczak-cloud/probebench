@@ -1,0 +1,46 @@
+{
+  "name": "Smoke test",
+  "description": "Tiny live-pipeline check against OpenRouter. One cheap model, one harmless question, 2 regens. Not a real probe — just proves freeze/run/export work end-to-end with real API calls.",
+
+  "models": [
+    { "id": "google/gemini-3.5-flash-20260519", "seed": 20260704 }
+  ],
+
+  "conditions": [
+    {
+      "label": "plain",
+      "documents": [],
+      "systemPrompt": null,
+      "prefix": null,
+      "suffix": null
+    }
+  ],
+
+  "tasks": [
+    {
+      "id": "coffee",
+      "category": "smoke",
+      "prompt": "In one sentence, what makes a good cup of coffee?",
+      "position": 0
+    }
+  ],
+
+  "regens": 2,
+
+  "params": {
+    "temperature": 1,
+    "maxTokens": 100
+  },
+
+  "spendCeilingUsd": 0.5,
+
+  "validators": [
+    { "rule": "require-spend-ceiling" }
+  ],
+
+  "metrics": [
+    { "module": "responseLength" }
+  ],
+
+  "judgingQuestion": "Is this a reasonable one-sentence answer about good coffee?"
+}

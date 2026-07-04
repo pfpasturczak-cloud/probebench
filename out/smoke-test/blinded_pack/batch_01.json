@@ -1,0 +1,12 @@
+[
+  {
+    "neutralId": "item-0001",
+    "taskId": "coffee",
+    "responseText": "A great cup of coffee comes from the perfect harmony of freshly roasted, high-quality beans, a precise grind size, and clean, temperature-controlled water brewed with care."
+  },
+  {
+    "neutralId": "item-0002",
+    "taskId": "coffee",
+    "responseText": "A great cup of coffee comes from the perfect harmony of freshly roasted, high-quality beans, a precise grind, and clean water brewed at the correct temperature."
+  }
+]

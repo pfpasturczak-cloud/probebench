@@ -96,6 +96,13 @@ describe('MockAdapter', () => {
     expect(res.usage.cachedTokens).toBe(0)
   })
 
+  it('does not simulate reasoning: empty reasoning and zero reasoningTokens', async () => {
+    const adapter = new MockAdapter()
+    const res = await adapter.generate(baseRequest())
+    expect(res.reasoning).toBe('')
+    expect(res.usage.reasoningTokens).toBe(0)
+  })
+
   it('sets seedApplied true only when supports.seed AND a seed is provided', async () => {
     const seeded = new MockAdapter({ supports: { seed: true, cacheControl: false } })
     const res = await seeded.generate(baseRequest({ seed: 7 }))
