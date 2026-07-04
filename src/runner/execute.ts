@@ -37,9 +37,11 @@ export function buildRequest(db: Database.Database, run: ExecutableRun): Generat
     throw new Error(`Condition "${run.conditionId}" not found for run "${run.id}"`)
   }
 
+  // Task id is only unique WITHIN an experiment, so scope by both keys — a bare
+  // `WHERE id = ?` would ambiguously match another experiment's task of the same id.
   const task = db
-    .prepare('SELECT prompt_text FROM tasks WHERE id = ?')
-    .get(run.taskId) as { prompt_text: string } | undefined
+    .prepare('SELECT prompt_text FROM tasks WHERE experiment_id = ? AND id = ?')
+    .get(run.experimentId, run.taskId) as { prompt_text: string } | undefined
   if (task === undefined) {
     throw new Error(`Task "${run.taskId}" not found for run "${run.id}"`)
   }

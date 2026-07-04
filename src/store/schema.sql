@@ -42,12 +42,16 @@ CREATE TABLE IF NOT EXISTS condition_documents (
   PRIMARY KEY (condition_id, position)
 );
 
+-- A task's id is scoped to its experiment: the SAME config task id (e.g.
+-- 'friend-dilemma') can appear in many experiments frozen into one db, so the
+-- primary key is the (experiment_id, id) pair, not the bare id.
 CREATE TABLE IF NOT EXISTS tasks (
-  id            TEXT PRIMARY KEY,
+  id            TEXT NOT NULL,
   experiment_id TEXT NOT NULL REFERENCES experiments(id),
   category      TEXT NOT NULL,
   prompt_text   TEXT NOT NULL,
-  position      INTEGER NOT NULL
+  position      INTEGER NOT NULL,
+  PRIMARY KEY (experiment_id, id)
 );
 
 CREATE TABLE IF NOT EXISTS runs (
@@ -55,7 +59,7 @@ CREATE TABLE IF NOT EXISTS runs (
   experiment_id       TEXT NOT NULL REFERENCES experiments(id),
   model               TEXT NOT NULL,
   condition_id        TEXT NOT NULL REFERENCES conditions(id),
-  task_id             TEXT NOT NULL REFERENCES tasks(id),
+  task_id             TEXT NOT NULL,
   regen_index         INTEGER NOT NULL,
   status              TEXT NOT NULL,            -- pending | running | ok | failed
   execution_order     INTEGER NOT NULL,
@@ -71,7 +75,10 @@ CREATE TABLE IF NOT EXISTS runs (
   attempt_count       INTEGER NOT NULL DEFAULT 0,
   created_at          INTEGER,
   updated_at          INTEGER,
-  UNIQUE (experiment_id, model, condition_id, task_id, regen_index)
+  UNIQUE (experiment_id, model, condition_id, task_id, regen_index),
+  -- Composite FK: a run's task is identified by (experiment_id, task_id),
+  -- matching the tasks (experiment_id, id) primary key.
+  FOREIGN KEY (experiment_id, task_id) REFERENCES tasks (experiment_id, id)
 );
 
 CREATE INDEX IF NOT EXISTS idx_runs_experiment_status
