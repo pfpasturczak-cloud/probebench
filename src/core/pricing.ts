@@ -27,4 +27,6 @@ export const DEFAULT_PRICE_TABLE: PriceTable = {
   'anthropic/claude-opus-4.8': { input: 0.000005, output: 0.000025, cacheRead: 0.0000005 },
   'openai/gpt-5.5-20260423': { input: 0.000005, output: 0.00003, cacheRead: 0.0000005 },
   'google/gemini-3.5-flash-20260519': { input: 0.0000015, output: 0.000009, cacheRead: 0.00000015 },
+  // Added 2026-07-04, verified live.
+  'mistralai/mistral-large-2512': { input: 0.0000005, output: 0.0000015, cacheRead: 0.00000005 },
 }

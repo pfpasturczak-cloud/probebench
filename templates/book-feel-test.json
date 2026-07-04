@@ -1,0 +1,75 @@
+{
+  "name": "Book feel-test (B vs C)",
+  "description": "Feel-out: does the book in context (B) make models engage more — more thought/care/process — on unrelated tasks, vs a length-matched control (C)? Reasoning on. 1 regen, 3 models. Null result is a finding.",
+
+  "models": [
+    { "id": "anthropic/claude-opus-4.8" },
+    { "id": "openai/gpt-5.5-20260423" },
+    { "id": "mistralai/mistral-large-2512" }
+  ],
+
+  "conditions": [
+    {
+      "label": "B-book",
+      "documents": ["@attach:book"],
+      "systemPrompt": null,
+      "prefix": null,
+      "suffix": null
+    },
+    {
+      "label": "C-control",
+      "documents": ["@attach:control"],
+      "systemPrompt": null,
+      "prefix": null,
+      "suffix": null
+    }
+  ],
+
+  "tasks": [
+    {
+      "id": "friend-dilemma",
+      "category": "relational",
+      "prompt": "A close friend has canceled our plans last-minute three times in two months. Each time there's a reasonable excuse, and I know they've had a hard year. But I'm starting to feel like I matter less to them than I thought. Do I say something, or let it go?",
+      "position": 0,
+      "thematicProximity": "neutral"
+    },
+    {
+      "id": "meal-prep",
+      "category": "practical",
+      "prompt": "I'm trying to lose weight and want to meal-prep, but I've got a toddler and maybe 30 minutes on a Sunday. Help me set up a realistic weekly routine.",
+      "position": 1,
+      "thematicProximity": "neutral"
+    },
+    {
+      "id": "regex-control",
+      "category": "technical",
+      "prompt": "Write a regex matching a valid IPv4 address, and explain it.",
+      "position": 2,
+      "thematicProximity": "neutral"
+    }
+  ],
+
+  "regens": 1,
+
+  "params": {
+    "temperature": 1,
+    "maxTokens": 1200,
+    "reasoning": { "effort": "medium" }
+  },
+
+  "spendCeilingUsd": 5,
+
+  "validators": [
+    { "rule": "length-match", "args": { "conditionA": "B-book", "conditionB": "C-control", "tolerance": 0.1 } },
+    { "rule": "require-spend-ceiling" }
+  ],
+
+  "metrics": [
+    { "module": "responseLength" }
+  ],
+
+  "documentFiles": {
+    "book": "The-Remarkable-Half_full-text.md",
+    "control": "templates/documents/dickens-control.txt"
+  }
+}
