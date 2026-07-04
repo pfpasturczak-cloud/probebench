@@ -448,3 +448,122 @@ select:focus {
   padding: 12px 16px;
   margin: 20px 0;
 }
+
+/* ── Run monitor ──────────────────────────────────────────────────────────
+ * Progress bar, spend metrics, live runs table. Extracted verbatim from
+ * docs/mockups/ui-mockup-v1.html (the #run panel). */
+.runbar-wrap {
+  margin: 24px 0 8px;
+}
+.runbar-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 8px;
+  font-variant-numeric: tabular-nums;
+}
+.runbar-top .count {
+  font-size: 26px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.runbar-top .count small {
+  font-size: 15px;
+  color: var(--pending);
+  font-weight: 400;
+}
+.runbar {
+  height: 8px;
+  background: var(--hair);
+  overflow: hidden;
+}
+.runbar .fill {
+  height: 100%;
+  background: var(--accent);
+  width: 0;
+  transition: width 0.4s ease;
+}
+
+.spend {
+  display: flex;
+  gap: 40px;
+  margin: 22px 0;
+  padding-top: 20px;
+  border-top: 1px solid var(--hair);
+}
+.spend .metric .k {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--pending);
+  margin-bottom: 4px;
+}
+.spend .metric .v {
+  font-size: 20px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.spend .metric .v .ceiling {
+  color: var(--pending);
+  font-weight: 400;
+  font-size: 14px;
+}
+
+table.runs {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  margin-top: 10px;
+}
+table.runs th {
+  text-align: left;
+  font-size: 10.5px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--pending);
+  font-weight: 500;
+  padding: 8px 10px 8px 0;
+  border-bottom: 1px solid var(--hair-strong);
+}
+table.runs td {
+  padding: 9px 10px 9px 0;
+  border-bottom: 1px solid var(--hair);
+  font-variant-numeric: tabular-nums;
+}
+table.runs td.mono {
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--ink-soft);
+}
+.status-dot {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.status-dot::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--pending);
+}
+.status-dot.ok::before {
+  background: var(--done);
+}
+.status-dot.running::before {
+  background: var(--accent);
+  animation: pulse 1s infinite;
+}
+.status-dot.failed::before {
+  background: var(--blocked);
+}
+@keyframes pulse {
+  50% {
+    opacity: 0.3;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .status-dot.running::before {
+    animation: none;
+  }
+}
