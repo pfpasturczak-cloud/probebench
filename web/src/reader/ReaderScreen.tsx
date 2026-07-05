@@ -34,6 +34,8 @@ interface ConditionGroup {
 
 interface TaskGroup {
   taskId: string
+  /** The task's question text; null for older exports that predate this field. */
+  taskPrompt?: string | null
   conditions: ConditionGroup[]
 }
 
@@ -55,6 +57,31 @@ type DetailState =
   | { phase: 'loading' }
   | { phase: 'error'; message: string }
   | { phase: 'ready'; data: GroupedExport }
+
+/**
+ * Tooltip copy for the dashboard metrics. Deliberately teaches the precise term
+ * to use in a write-up (Pedro is learning the vocabulary), plain-English first.
+ */
+const TIP = {
+  bookLeak:
+    'How many of the book-condition (B) reasoning traces contain at least one ' +
+    'book-distinctive word. The word for your report: LEAKAGE (or lexical bleed) ' +
+    '— the document’s vocabulary surfacing in the model’s reasoning on an ' +
+    'unrelated task.',
+  controlLeak:
+    'The same count for the control condition (C). Comparing B-leak vs C-leak is ' +
+    'your CONTROL: it separates a book-specific effect from generic ' +
+    '“notices-any-document” behaviour. If C leaks about as much as B, the effect ' +
+    'is not specific to the book.',
+  bookReasoning:
+    'Average REASONING TOKENS (the length of the model’s hidden thinking trace) ' +
+    'across the book-side runs for this task. A proxy for effort/engagement — ' +
+    'noisy at low n. Report it as a mean, and remember n = regens per cell.',
+  controlReasoning:
+    'Average reasoning tokens across the control-side runs. Compare against ' +
+    'book-side: a within-condition, across-model mean. With n=1 this describes, ' +
+    'it does not rank — magnitude claims need more regens.',
+} as const
 
 /** True if this condition looks like the B-book side (vs C-control). */
 function isBookCondition(label: string): boolean {
@@ -394,25 +421,25 @@ export function ReaderScreen() {
               role="group"
               aria-label={`Metrics for ${activeTaskId}`}
             >
-              <div className="reader-dash-cell book">
+              <div className="reader-dash-cell book" role="note" title={TIP.bookLeak}>
                 <div className="reader-dash-k">book · leak</div>
                 <div className="reader-dash-v leak">
                   {taskStats.bookLeaked} <span className="reader-dash-u">/ {taskStats.bookTotal} traces</span>
                 </div>
               </div>
-              <div className="reader-dash-cell">
+              <div className="reader-dash-cell" role="note" title={TIP.controlLeak}>
                 <div className="reader-dash-k">control · leak</div>
                 <div className="reader-dash-v">
                   {taskStats.controlLeaked} <span className="reader-dash-u">/ {taskStats.controlTotal} traces</span>
                 </div>
               </div>
-              <div className="reader-dash-cell book">
+              <div className="reader-dash-cell book" role="note" title={TIP.bookReasoning}>
                 <div className="reader-dash-k">book · avg reasoning</div>
                 <div className="reader-dash-v">
                   {taskStats.bookAvgReasoning} <span className="reader-dash-u">tok</span>
                 </div>
               </div>
-              <div className="reader-dash-cell">
+              <div className="reader-dash-cell" role="note" title={TIP.controlReasoning}>
                 <div className="reader-dash-k">control · avg reasoning</div>
                 <div className="reader-dash-v">
                   {taskStats.controlAvgReasoning} <span className="reader-dash-u">tok</span>
@@ -445,12 +472,19 @@ export function ReaderScreen() {
           )}
 
           {/*
-            The dataset rows don't carry the original prompt text, so we show the
-            taskId as the heading. LIMITATION: wire the prompt through the API to
-            show the real question here in a future task.
+            Show the real question when the export carries it (taskPrompt). Older
+            exports predate that field, so fall back to the taskId.
           */}
-          <p className="reader-taskq" title="Prompt text is not available in the export; showing the task id.">
-            {activeTaskId}
+          <p
+            className="reader-taskq"
+            data-testid="reader-taskq"
+            title={
+              taskGroup?.taskPrompt
+                ? undefined
+                : 'This export predates prompt capture; showing the task id.'
+            }
+          >
+            {taskGroup?.taskPrompt || activeTaskId}
           </p>
 
           {taskGroup &&

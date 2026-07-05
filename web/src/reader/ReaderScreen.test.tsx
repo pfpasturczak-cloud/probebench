@@ -20,6 +20,7 @@ const GROUPED = {
   tasks: [
     {
       taskId: 'friend-dilemma',
+      taskPrompt: 'A close friend keeps canceling — do I say something?',
       conditions: [
         {
           conditionLabel: 'B — book',
@@ -160,6 +161,7 @@ describe('ReaderScreen', () => {
     tasks: [
       {
         taskId: 'friend-dilemma',
+        taskPrompt: 'A close friend keeps canceling — do I say something?',
         conditions: [
           {
             conditionLabel: 'B — book',
@@ -231,6 +233,41 @@ describe('ReaderScreen', () => {
       },
     ],
   }
+
+  it('shows the real task question when the export carries it', async () => {
+    stubFetch(TWO_MODEL)
+    render(<ReaderScreen />)
+    await waitFor(() => {
+      expect(
+        screen.getByText(/A close friend keeps canceling — do I say something\?/),
+      ).toBeInTheDocument()
+    })
+  })
+
+  it('falls back to the task id when the export has no prompt (older exports)', async () => {
+    const noPrompt = {
+      ...TWO_MODEL,
+      tasks: [{ ...TWO_MODEL.tasks[0], taskPrompt: null }],
+    }
+    stubFetch(noPrompt)
+    render(<ReaderScreen />)
+    await waitFor(() => {
+      expect(screen.getByText(/Gemini book answer/)).toBeInTheDocument()
+    })
+    // The task-question line shows the id as a fallback.
+    const q = screen.getByTestId('reader-taskq')
+    expect(q.textContent).toContain('friend-dilemma')
+  })
+
+  it('gives each dashboard metric an explanatory tooltip', async () => {
+    stubFetch(TWO_MODEL)
+    render(<ReaderScreen />)
+    const dash = await screen.findByRole('group', { name: /metrics for friend-dilemma/i })
+    // Each metric cell has a title tooltip that teaches the term.
+    const cells = within(dash).getAllByRole('note')
+    expect(cells.length).toBe(4)
+    expect(cells[0]).toHaveAttribute('title', expect.stringMatching(/leakage/i))
+  })
 
   it('collapses a model block when its header is clicked, and re-expands', async () => {
     const user = userEvent.setup()

@@ -14,6 +14,8 @@ export interface DatasetRow {
   model: string
   conditionLabel: string
   taskId: string
+  /** The task's prompt/question text (from `tasks.prompt_text`). */
+  prompt: string
   regenIndex: number
   status: string
   responseText: string | null
@@ -30,6 +32,7 @@ interface DatasetJoinRow {
   model: string
   condition_label: string
   task_id: string
+  prompt_text: string
   regen_index: number
   status: string
   response_text: string | null
@@ -49,10 +52,11 @@ export function collectDataset(db: Database.Database, experimentId: string): Dat
   const rows = db
     .prepare(
       `SELECT r.id, r.experiment_id, r.model, c.label AS condition_label, r.task_id,
-              r.regen_index, r.status, r.response_text, r.reasoning_text, r.usage_json,
-              r.latency_ms, r.provider_request_id
+              t.prompt_text, r.regen_index, r.status, r.response_text, r.reasoning_text,
+              r.usage_json, r.latency_ms, r.provider_request_id
          FROM runs r
          JOIN conditions c ON c.id = r.condition_id
+         JOIN tasks t ON t.id = r.task_id AND t.experiment_id = r.experiment_id
         WHERE r.experiment_id = ?
         ORDER BY r.execution_order`,
     )
@@ -64,6 +68,7 @@ export function collectDataset(db: Database.Database, experimentId: string): Dat
     model: r.model,
     conditionLabel: r.condition_label,
     taskId: r.task_id,
+    prompt: r.prompt_text,
     regenIndex: r.regen_index,
     status: r.status,
     responseText: r.response_text,
