@@ -197,6 +197,31 @@ describe('freeze', () => {
     db.close()
   })
 
+  it('lets two experiments reuse the same task ids in one db (task identity is scoped per experiment)', () => {
+    const db = openDb(':memory:')
+    // Same template frozen twice into the same db — task ids repeat verbatim.
+    freeze(db, baseConfig, {}, { experimentId: 'expA', now: 1 })
+    expect(() => freeze(db, baseConfig, {}, { experimentId: 'expB', now: 2 })).not.toThrow()
+    // Both experiments have their own copy of every task id.
+    const a = db.prepare("SELECT id, prompt_text FROM tasks WHERE experiment_id='expA' ORDER BY position").all() as any[]
+    const b = db.prepare("SELECT id, prompt_text FROM tasks WHERE experiment_id='expB' ORDER BY position").all() as any[]
+    expect(a.map((r) => r.id)).toEqual(['t1', 't2'])
+    expect(b.map((r) => r.id)).toEqual(['t1', 't2'])
+    db.close()
+  })
+
+  it('keeps each experiment’s task prompt distinct even when task ids collide', () => {
+    const db = openDb(':memory:')
+    // Two experiments, same task id 't1', DIFFERENT prompt text.
+    freeze(db, { ...baseConfig, tasks: [{ id: 't1', category: 'c', prompt: 'PROMPT-A', position: 0 }] }, {}, { experimentId: 'expA', now: 1 })
+    freeze(db, { ...baseConfig, tasks: [{ id: 't1', category: 'c', prompt: 'PROMPT-B', position: 0 }] }, {}, { experimentId: 'expB', now: 2 })
+    const a = db.prepare("SELECT prompt_text FROM tasks WHERE experiment_id='expA' AND id='t1'").get() as any
+    const b = db.prepare("SELECT prompt_text FROM tasks WHERE experiment_id='expB' AND id='t1'").get() as any
+    expect(a.prompt_text).toBe('PROMPT-A')
+    expect(b.prompt_text).toBe('PROMPT-B')
+    db.close()
+  })
+
   it('round-trips each model’s seed onto its runs', () => {
     const db = openDb(':memory:')
     freeze(db, baseConfig, {}, { experimentId: 'seeds', now: 1 })

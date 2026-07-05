@@ -167,6 +167,49 @@ describe('buildRequest', () => {
     expect(req.seed).toBeUndefined()
     db.close()
   })
+
+  it('fetches the prompt for the run’s OWN experiment when two experiments share a task id', () => {
+    const db = openDb(':memory:')
+    // Two experiments, both with task id 't1' but different prompt text.
+    for (const [expId, condId, promptText] of [
+      ['expA', 'expA:cond:0', 'PROMPT FROM A'],
+      ['expB', 'expB:cond:0', 'PROMPT FROM B'],
+    ] as const) {
+      db.prepare(
+        `INSERT INTO experiments (id, name, description, config_json, config_hash, status, spend_ceiling_usd, pricing_snapshot_json, created_at, frozen_at)
+         VALUES (?, 'n', null, '{}', 'h', 'frozen', 100, null, 0, 0)`,
+      ).run(expId)
+      db.prepare(
+        `INSERT INTO conditions (id, experiment_id, label, system_prompt, prefix, suffix)
+         VALUES (?, ?, 'label', null, null, null)`,
+      ).run(condId, expId)
+      db.prepare(
+        `INSERT INTO tasks (id, experiment_id, category, prompt_text, position)
+         VALUES ('t1', ?, 'cat', ?, 0)`,
+      ).run(expId, promptText)
+    }
+
+    // A run belonging to expB must read expB's prompt, not expA's.
+    const run: RunRow = {
+      id: 'expB:run:0',
+      experimentId: 'expB',
+      model: 'model-a',
+      conditionId: 'expB:cond:0',
+      taskId: 't1',
+      regenIndex: 0,
+      status: 'pending',
+      executionOrder: 0,
+      paramsJson: JSON.stringify({ temperature: 0.7, maxTokens: 256 }),
+      seed: null,
+      seedApplied: null,
+      attemptCount: 0,
+      createdAt: 0,
+      updatedAt: 0,
+    }
+    const req = buildRequest(db, run)
+    expect(req.userContent).toBe('PROMPT FROM B')
+    db.close()
+  })
 })
 
 describe('executeRun', () => {
