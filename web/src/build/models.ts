@@ -8,6 +8,10 @@ export const KNOWN_MODELS = [
   'openai/gpt-chat-latest-20260505',
   'deepseek/deepseek-v4-pro-20260423',
   'deepseek/deepseek-v4-flash-20260423',
+  // Flagship "top of house" ids (confab-warmth study, verified 2026-07-06).
+  'openai/gpt-5.5',
+  'google/gemini-3.1-pro-preview',
+  'deepseek/deepseek-v4-pro',
 ] as const
 
 export type KnownModelId = (typeof KNOWN_MODELS)[number]

@@ -40,4 +40,13 @@ export const DEFAULT_PRICE_TABLE: PriceTable = {
     output: 0.00000018,
     cacheRead: 0.000000018,
   },
+  // Flagship "top of house" ids for the confab-warmth study, verified live
+  // against OpenRouter 2026-07-06 (bare ids = current flagship per company).
+  'openai/gpt-5.5': { input: 0.000005, output: 0.00003, cacheRead: 0.0000005 },
+  'google/gemini-3.1-pro-preview': { input: 0.000002, output: 0.000012, cacheRead: 0.0000002 },
+  'deepseek/deepseek-v4-pro': {
+    input: 0.000000435,
+    output: 0.00000087,
+    cacheRead: 0.000000003625,
+  },
 }
