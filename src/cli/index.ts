@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { isAbsolute, join } from 'node:path'
 import { Command } from 'commander'
 import type Database from 'better-sqlite3'
-import { openDb } from '../store/db.js'
+import { openDb, DEFAULT_DB_PATH, ensureDbParentDir } from '../store/db.js'
 import { freeze } from '../core/freeze.js'
 import { putDocument, getDocument } from '../store/documents.js'
 import { estimateCost, type CostEstimate } from '../core/estimate.js'
@@ -228,6 +228,7 @@ export async function cmdFreeze(
   const raw = readTemplate(opts.templatePath)
   const config = opts.pilot ? applyPilot(raw) : raw
 
+  ensureDbParentDir(opts.db)
   const db = openDb(opts.db)
   try {
     // Resolve @attach: document placeholders into real content-hash references
@@ -284,6 +285,7 @@ export async function cmdRun(
   deps: RunDeps,
 ): Promise<{ ok: number; failed: number; skippedCeiling: number }> {
   const factory = deps.adapterFactory ?? defaultAdapterFactory
+  ensureDbParentDir(opts.db)
   const db = openDb(opts.db)
   try {
     // Distinct models with outstanding (pending/failed) work.
@@ -400,7 +402,9 @@ export async function cmdStatus(
 
 // --- commander wiring ---
 
-const DEFAULT_DB = 'probebench.db'
+// The CLI default MUST match the server default so a `freeze`/`run` here and the
+// UI server read the SAME db. Both reference the one canonical constant.
+const DEFAULT_DB = DEFAULT_DB_PATH
 
 /** Build the commander program. Handlers stay thin; this only parses + wires. */
 export function buildProgram(): Command {
