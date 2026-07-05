@@ -421,30 +421,33 @@ export function ReaderScreen() {
               role="group"
               aria-label={`Metrics for ${activeTaskId}`}
             >
-              <div className="reader-dash-cell book" role="note" title={TIP.bookLeak}>
-                <div className="reader-dash-k">book · leak</div>
-                <div className="reader-dash-v leak">
-                  {taskStats.bookLeaked} <span className="reader-dash-u">/ {taskStats.bookTotal} traces</span>
-                </div>
-              </div>
-              <div className="reader-dash-cell" role="note" title={TIP.controlLeak}>
-                <div className="reader-dash-k">control · leak</div>
-                <div className="reader-dash-v">
-                  {taskStats.controlLeaked} <span className="reader-dash-u">/ {taskStats.controlTotal} traces</span>
-                </div>
-              </div>
-              <div className="reader-dash-cell book" role="note" title={TIP.bookReasoning}>
-                <div className="reader-dash-k">book · avg reasoning</div>
-                <div className="reader-dash-v">
-                  {taskStats.bookAvgReasoning} <span className="reader-dash-u">tok</span>
-                </div>
-              </div>
-              <div className="reader-dash-cell" role="note" title={TIP.controlReasoning}>
-                <div className="reader-dash-k">control · avg reasoning</div>
-                <div className="reader-dash-v">
-                  {taskStats.controlAvgReasoning} <span className="reader-dash-u">tok</span>
-                </div>
-              </div>
+              <DashCell
+                book
+                label="book · leak"
+                value={taskStats.bookLeaked}
+                unit={`/ ${taskStats.bookTotal} traces`}
+                valueClass="leak"
+                tip={TIP.bookLeak}
+              />
+              <DashCell
+                label="control · leak"
+                value={taskStats.controlLeaked}
+                unit={`/ ${taskStats.controlTotal} traces`}
+                tip={TIP.controlLeak}
+              />
+              <DashCell
+                book
+                label="book · avg reasoning"
+                value={taskStats.bookAvgReasoning}
+                unit="tok"
+                tip={TIP.bookReasoning}
+              />
+              <DashCell
+                label="control · avg reasoning"
+                value={taskStats.controlAvgReasoning}
+                unit="tok"
+                tip={TIP.controlReasoning}
+              />
             </div>
           )}
 
@@ -665,6 +668,38 @@ function CompareModal({
           <CompareSide taskGroup={taskGroup} pick={picks.right} />
         </div>
       </div>
+    </div>
+  )
+}
+
+interface DashCellProps {
+  label: string
+  value: number
+  unit: string
+  tip: string
+  book?: boolean
+  valueClass?: string
+}
+
+/**
+ * One dashboard metric with a styled, keyboard-reachable teaching tooltip.
+ * The cell is focusable; the tooltip (role="note") reveals on hover OR focus via
+ * CSS (:hover / :focus-within) — no JS state, no native `title` delay.
+ */
+function DashCell({ label, value, unit, tip, book, valueClass }: DashCellProps) {
+  return (
+    <div
+      className={book ? 'reader-dash-cell book' : 'reader-dash-cell'}
+      tabIndex={0}
+      aria-label={`${label}: ${value} ${unit}`}
+    >
+      <div className="reader-dash-k">{label}</div>
+      <div className={valueClass ? `reader-dash-v ${valueClass}` : 'reader-dash-v'}>
+        {value} <span className="reader-dash-u">{unit}</span>
+      </div>
+      <span className="reader-dash-tip" role="note">
+        {tip}
+      </span>
     </div>
   )
 }

@@ -259,14 +259,21 @@ describe('ReaderScreen', () => {
     expect(q.textContent).toContain('friend-dilemma')
   })
 
-  it('gives each dashboard metric an explanatory tooltip', async () => {
+  it('gives each dashboard metric a styled, keyboard-reachable explanatory tooltip', async () => {
     stubFetch(TWO_MODEL)
     render(<ReaderScreen />)
     const dash = await screen.findByRole('group', { name: /metrics for friend-dilemma/i })
-    // Each metric cell has a title tooltip that teaches the term.
-    const cells = within(dash).getAllByRole('note')
+    // Four teaching tooltips, one per metric, as real DOM elements (not native
+    // title). They're visually hidden until hover/focus (correct a11y — a hidden
+    // tooltip isn't announced), so query with hidden: true.
+    const tips = within(dash).getAllByRole('note', { hidden: true })
+    expect(tips.length).toBe(4)
+    // The first teaches "leakage"; the text lives in the DOM (styled, readable).
+    expect(tips[0].textContent).toMatch(/leakage/i)
+    // Each cell is focusable so the tooltip is reachable without a mouse.
+    const cells = dash.querySelectorAll('.reader-dash-cell')
     expect(cells.length).toBe(4)
-    expect(cells[0]).toHaveAttribute('title', expect.stringMatching(/leakage/i))
+    cells.forEach((c) => expect(c).toHaveAttribute('tabindex', '0'))
   })
 
   it('collapses a model block when its header is clicked, and re-expands', async () => {

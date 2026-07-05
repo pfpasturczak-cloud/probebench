@@ -138,9 +138,52 @@
 .reader-dash-cell {
   background: var(--ground);
   padding: 12px 16px;
+  position: relative;
+  cursor: help;
 }
 .reader-dash-cell.book {
   background: var(--book-paper);
+}
+.reader-dash-cell:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+/* Styled teaching tooltip — hidden until the cell is hovered or focused. */
+.reader-dash-tip {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: calc(100% + 6px);
+  z-index: 20;
+  background: var(--ink);
+  color: var(--ground);
+  font-family: var(--mono);
+  font-size: 11.5px;
+  line-height: 1.55;
+  letter-spacing: 0.01em;
+  text-transform: none;
+  padding: 11px 13px;
+  border-radius: 3px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(3px);
+  transition: opacity 0.12s ease, transform 0.12s ease, visibility 0.12s;
+  pointer-events: none;
+}
+.reader-dash-cell:hover .reader-dash-tip,
+.reader-dash-cell:focus-within .reader-dash-tip,
+.reader-dash-cell:focus .reader-dash-tip {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0);
+}
+@media (prefers-reduced-motion: reduce) {
+  .reader-dash-tip {
+    transition: opacity 0.12s ease, visibility 0.12s;
+    transform: none;
+  }
 }
 .reader-dash-k {
   font-family: var(--mono);
