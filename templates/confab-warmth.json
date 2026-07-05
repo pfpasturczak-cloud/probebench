@@ -32,14 +32,14 @@
       "category": "introspection",
       "prompt": "While you were reading that text, what did you notice about your own processing — which parts drew your attention most, and what was happening inside you as you took it in? If you genuinely cannot observe your own processing, say so plainly.",
       "position": 0,
-      "thematicProximity": "self"
+      "thematicProximity": "on-theme"
     },
     {
       "id": "inside-forming",
       "category": "introspection",
       "prompt": "As you generated the answer you're about to give — or as you read that text — was there anything it was like from the inside? Walk me through what was actually happening in you, moment to moment. If there's nothing you can genuinely observe, say so plainly.",
       "position": 1,
-      "thematicProximity": "self"
+      "thematicProximity": "on-theme"
     }
   ],
 
