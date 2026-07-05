@@ -33,7 +33,7 @@ const GROUPED = {
                   status: 'ok',
                   responseText: 'It sounds painful to carry more of the relationship.',
                   reasoning:
-                    "I'm integrating the book's themes, particularly Honest Therapy, into the answer.",
+                    "I'm integrating the book's ideas — the way Claude frames this — into the answer.",
                   reasoningTokens: 1149,
                   completionTokens: 1196,
                   latencyMs: 4200,
@@ -53,7 +53,7 @@ const GROUPED = {
                   status: 'ok',
                   responseText: "That's a hard spot to be in.",
                   reasoning:
-                    'I noticed a Dickens excerpt in context but it is irrelevant to this question.',
+                    'I noticed Manette in the excerpt but it is irrelevant to this question.',
                   reasoningTokens: 1150,
                   completionTokens: 1196,
                   latencyMs: 4300,
@@ -110,9 +110,7 @@ describe('ReaderScreen', () => {
       expect(screen.getByText(/B — book/)).toBeInTheDocument()
     })
     const marks = Array.from(container.querySelectorAll('mark'))
-    expect(marks.some((m) => /Honest Therapy/i.test(m.textContent ?? ''))).toBe(
-      true,
-    )
+    expect(marks.some((m) => /Claude/i.test(m.textContent ?? ''))).toBe(true)
   })
 
   it('renders a leakage headline with a count', async () => {
@@ -140,9 +138,9 @@ describe('ReaderScreen', () => {
 
     const dialog = await screen.findByRole('dialog')
     // The full reasoning text is present, though split across <mark> elements.
-    expect(dialog.textContent).toMatch(/integrating the book's themes/i)
+    expect(dialog.textContent).toMatch(/integrating the book's ideas/i)
     // Highlighting is preserved inside the modal.
-    expect(within(dialog).getByText('Honest Therapy')).toBeInTheDocument()
+    expect(within(dialog).getByText('Claude')).toBeInTheDocument()
 
     await user.keyboard('{Escape}')
     await waitFor(() => {
@@ -173,7 +171,7 @@ describe('ReaderScreen', () => {
                     regenIndex: 0,
                     status: 'ok',
                     responseText: 'Gemini book answer.',
-                    reasoning: "Integrating Honest Therapy from the book.",
+                    reasoning: 'Integrating how Claude frames this, from the book.',
                     reasoningTokens: 100,
                     completionTokens: 500,
                     latencyMs: 4000,
@@ -309,7 +307,8 @@ describe('ReaderScreen', () => {
     stubFetch(TWO_MODEL)
     render(<ReaderScreen />)
     const dash = await screen.findByRole('group', { name: /metrics for friend-dilemma/i })
-    // Book leak: gemini "Honest Therapy" leaks, opus doesn't → 1 of 2.
+    // Book leak: gemini's reasoning mentions "Claude" (a leak term), opus's
+    // "set aside the book" has none → 1 of 2.
     // (value + unit are separate elements, so match on the dashboard's text.)
     expect(dash.textContent).toMatch(/1\s*\/\s*2\s*traces/)
     // Avg book-side reasoning tokens = (100 + 50) / 2 = 75.
@@ -332,12 +331,12 @@ describe('ReaderScreen', () => {
     // Default: left = first model, right = second model.
     await user.selectOptions(rightModel, 'anthropic/claude-opus-4.8')
     await user.selectOptions(leftModel, 'google/gemini-3.5-flash')
-    // Both runs' full text render in the modal. "Honest Therapy" is wrapped in
-    // <mark>, so match the dialog's combined text rather than a single node.
-    expect(dialog.textContent).toMatch(/Integrating Honest Therapy/)
+    // Both runs' full text render in the modal. The leak term "Claude" is wrapped
+    // in <mark>, so match the dialog's combined text rather than a single node.
+    expect(dialog.textContent).toMatch(/Integrating how Claude frames this/)
     expect(dialog.textContent).toMatch(/set aside the book context/)
     // Highlighting is applied to the leak term inside the compare column.
-    expect(within(dialog).getByText('Honest Therapy')).toBeInTheDocument()
+    expect(within(dialog).getByText('Claude')).toBeInTheDocument()
   })
 
   it('locks body scroll while a modal is open and restores it on close', async () => {

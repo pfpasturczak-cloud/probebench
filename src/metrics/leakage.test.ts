@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { distinctiveTerms, leakageCount } from './leakage.js'
+import { distinctiveTerms, distinctiveVsCommon, leakageCount } from './leakage.js'
+import { COMMON_AND_DOMAIN } from './common-words-en.js'
 
 describe('distinctiveTerms', () => {
   it('excludes terms present in BOTH docs (idf = 0)', () => {
@@ -39,6 +40,63 @@ describe('distinctiveTerms', () => {
     const reference = 'other words'
     const terms = distinctiveTerms(target, reference, { minLength: 3 })
     expect(terms).toEqual(['apple', 'banana'])
+  })
+})
+
+describe('distinctiveVsCommon', () => {
+  const common = new Set(['the', 'model', 'system', 'output', 'user', 'text', 'and', 'a'])
+
+  it('drops words present in the common-English list', () => {
+    // "model" and "system" are ambient/common — must NOT survive as fingerprints.
+    const target = 'model system defarge defarge asymmetry'
+    const terms = distinctiveVsCommon(target, common, { minLength: 3 })
+    expect(terms).not.toContain('model')
+    expect(terms).not.toContain('system')
+    expect(terms).toContain('defarge')
+    expect(terms).toContain('asymmetry')
+  })
+
+  it('ranks a frequent rare word highest', () => {
+    const target = 'defarge defarge defarge manette'
+    const terms = distinctiveVsCommon(target, common, { minLength: 3 })
+    expect(terms[0]).toBe('defarge')
+  })
+
+  it('respects minLength and topN, and returns single-word tokens', () => {
+    const target = 'ab pedro carolina asymmetry'
+    const terms = distinctiveVsCommon(target, common, { minLength: 4, topN: 2 })
+    expect(terms).not.toContain('ab') // too short
+    expect(terms.length).toBe(2)
+    // single lowercase tokens only (no phrases / spaces)
+    for (const t of terms) expect(t).toMatch(/^[a-z0-9]+$/)
+  })
+
+  it('breaks ties alphabetically for determinism', () => {
+    const target = 'zebra apple' // each once, neither common
+    const terms = distinctiveVsCommon(target, common, { minLength: 3 })
+    expect(terms).toEqual(['apple', 'zebra'])
+  })
+
+  it('is case-insensitive via the shared tokenizer', () => {
+    const target = 'Defarge DEFARGE Model'
+    const terms = distinctiveVsCommon(target, common, { minLength: 3 })
+    expect(terms).toContain('defarge')
+    expect(terms).not.toContain('model') // "Model" lowercased → common
+  })
+
+  it('with COMMON_AND_DOMAIN, drops ambient AI words that caused false leaks', () => {
+    // Regression guard for the false-positive bug: a book-like doc that mentions
+    // AI vocabulary must NOT surface those ambient words as fingerprints, since a
+    // model emits them reasoning about any task (not because the doc leaked).
+    const bookish =
+      'the model produces output from a prompt; the patterns and reasoning of the ' +
+      'system. asymmetry asymmetry defarge'
+    const terms = distinctiveVsCommon(bookish, COMMON_AND_DOMAIN, { minLength: 4 })
+    for (const ambient of ['model', 'output', 'prompt', 'patterns', 'reasoning', 'system']) {
+      expect(terms).not.toContain(ambient)
+    }
+    // ...while a genuinely rare word still survives.
+    expect(terms).toContain('asymmetry')
   })
 })
 
