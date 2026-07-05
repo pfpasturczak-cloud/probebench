@@ -160,7 +160,12 @@ describe('RunScreen', () => {
     await waitFor(() => {
       expect(screen.getByText(/2 runs complete/i)).toBeInTheDocument()
     })
-    expect(screen.getByText('curt')).toBeInTheDocument()
+    // "curt" comes from the SEPARATE runs fetch, not the status fetch that
+    // produced "2 runs complete" — so it needs its own waitFor. A synchronous
+    // getByText here races the runs fetch and fails intermittently under load.
+    await waitFor(() => {
+      expect(screen.getByText('curt')).toBeInTheDocument()
+    })
   })
 
   it('shows a clear error gate when the run start returns 400 (missing key)', async () => {
