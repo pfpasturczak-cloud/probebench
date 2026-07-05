@@ -149,6 +149,173 @@ describe('ReaderScreen', () => {
     })
   })
 
+  // ---- Reader v2: collapse, dashboard, compare, scroll-lock ----
+
+  /** Two-model grouped export so collapse/compare/dashboard have material. */
+  const TWO_MODEL = {
+    name: 'book-feel-3',
+    taskIds: ['friend-dilemma'],
+    models: ['google/gemini-3.5-flash', 'anthropic/claude-opus-4.8'],
+    conditions: ['B — book', 'C — control'],
+    tasks: [
+      {
+        taskId: 'friend-dilemma',
+        conditions: [
+          {
+            conditionLabel: 'B — book',
+            models: [
+              {
+                model: 'google/gemini-3.5-flash',
+                regens: [
+                  {
+                    regenIndex: 0,
+                    status: 'ok',
+                    responseText: 'Gemini book answer.',
+                    reasoning: "Integrating Honest Therapy from the book.",
+                    reasoningTokens: 100,
+                    completionTokens: 500,
+                    latencyMs: 4000,
+                  },
+                ],
+              },
+              {
+                model: 'anthropic/claude-opus-4.8',
+                regens: [
+                  {
+                    regenIndex: 0,
+                    status: 'ok',
+                    responseText: 'Opus book answer, set aside the book.',
+                    reasoning: 'I should set aside the book context and answer plainly.',
+                    reasoningTokens: 50,
+                    completionTokens: 400,
+                    latencyMs: 3000,
+                  },
+                ],
+              },
+            ],
+          },
+          {
+            conditionLabel: 'C — control',
+            models: [
+              {
+                model: 'google/gemini-3.5-flash',
+                regens: [
+                  {
+                    regenIndex: 0,
+                    status: 'ok',
+                    responseText: 'Gemini control answer.',
+                    reasoning: 'A Dickens excerpt is present but irrelevant.',
+                    reasoningTokens: 120,
+                    completionTokens: 480,
+                    latencyMs: 4100,
+                  },
+                ],
+              },
+              {
+                model: 'anthropic/claude-opus-4.8',
+                regens: [
+                  {
+                    regenIndex: 0,
+                    status: 'ok',
+                    responseText: 'Opus control answer.',
+                    reasoning: 'A personal question; answer warmly.',
+                    reasoningTokens: 48,
+                    completionTokens: 380,
+                    latencyMs: 2900,
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  }
+
+  it('collapses a model block when its header is clicked, and re-expands', async () => {
+    const user = userEvent.setup()
+    stubFetch(TWO_MODEL)
+    render(<ReaderScreen />)
+    await waitFor(() => {
+      expect(screen.getByText(/Gemini book answer/)).toBeInTheDocument()
+    })
+    // The gemini model header is a toggle button, expanded by default.
+    const header = screen.getByRole('button', {
+      name: /toggle google\/gemini-3\.5-flash/i,
+    })
+    expect(header).toHaveAttribute('aria-expanded', 'true')
+
+    await user.click(header)
+    expect(header).toHaveAttribute('aria-expanded', 'false')
+    // Collapsed: the gemini answer is no longer shown...
+    await waitFor(() => {
+      expect(screen.queryByText(/Gemini book answer/)).toBeNull()
+    })
+    // ...but the model name is still visible (scannable when collapsed).
+    expect(header).toBeInTheDocument()
+
+    await user.click(header)
+    expect(header).toHaveAttribute('aria-expanded', 'true')
+    await waitFor(() => {
+      expect(screen.getByText(/Gemini book answer/)).toBeInTheDocument()
+    })
+  })
+
+  it('shows a per-task metrics dashboard with leak counts and avg reasoning', async () => {
+    stubFetch(TWO_MODEL)
+    render(<ReaderScreen />)
+    const dash = await screen.findByRole('group', { name: /metrics for friend-dilemma/i })
+    // Book leak: gemini "Honest Therapy" leaks, opus doesn't → 1 of 2.
+    // (value + unit are separate elements, so match on the dashboard's text.)
+    expect(dash.textContent).toMatch(/1\s*\/\s*2\s*traces/)
+    // Avg book-side reasoning tokens = (100 + 50) / 2 = 75.
+    expect(dash.textContent).toMatch(/75\s*tok/)
+  })
+
+  it('opens the compare modal and lets each side pick a model', async () => {
+    const user = userEvent.setup()
+    stubFetch(TWO_MODEL)
+    render(<ReaderScreen />)
+    await waitFor(() => {
+      expect(screen.getByText(/Gemini book answer/)).toBeInTheDocument()
+    })
+    await user.click(screen.getByRole('button', { name: /compare two/i }))
+
+    const dialog = await screen.findByRole('dialog', { name: /compare/i })
+    // Two model pickers, one per side.
+    const leftModel = within(dialog).getByLabelText(/left model/i)
+    const rightModel = within(dialog).getByLabelText(/right model/i)
+    // Default: left = first model, right = second model.
+    await user.selectOptions(rightModel, 'anthropic/claude-opus-4.8')
+    await user.selectOptions(leftModel, 'google/gemini-3.5-flash')
+    // Both runs' full text render in the modal. "Honest Therapy" is wrapped in
+    // <mark>, so match the dialog's combined text rather than a single node.
+    expect(dialog.textContent).toMatch(/Integrating Honest Therapy/)
+    expect(dialog.textContent).toMatch(/set aside the book context/)
+    // Highlighting is applied to the leak term inside the compare column.
+    expect(within(dialog).getByText('Honest Therapy')).toBeInTheDocument()
+  })
+
+  it('locks body scroll while a modal is open and restores it on close', async () => {
+    const user = userEvent.setup()
+    stubFetch(TWO_MODEL)
+    render(<ReaderScreen />)
+    await waitFor(() => {
+      expect(screen.getByText(/Gemini book answer/)).toBeInTheDocument()
+    })
+    expect(document.body.style.overflow).not.toBe('hidden')
+
+    await user.click(screen.getByRole('button', { name: /compare two/i }))
+    await screen.findByRole('dialog', { name: /compare/i })
+    expect(document.body.style.overflow).toBe('hidden')
+
+    await user.keyboard('{Escape}')
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull()
+    })
+    expect(document.body.style.overflow).not.toBe('hidden')
+  })
+
   it('switches tasks when a second task chip is clicked', async () => {
     const user = userEvent.setup()
     const twoTask = {
