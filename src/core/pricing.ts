@@ -29,4 +29,15 @@ export const DEFAULT_PRICE_TABLE: PriceTable = {
   'google/gemini-3.5-flash-20260519': { input: 0.0000015, output: 0.000009, cacheRead: 0.00000015 },
   // Added 2026-07-04, verified live.
   'mistralai/mistral-large-2512': { input: 0.0000005, output: 0.0000015, cacheRead: 0.00000005 },
+  // Added 2026-07-05, verified live against OpenRouter.
+  'deepseek/deepseek-v4-pro-20260423': {
+    input: 0.000000435,
+    output: 0.00000087,
+    cacheRead: 0.000000003625,
+  },
+  'deepseek/deepseek-v4-flash-20260423': {
+    input: 0.00000009,
+    output: 0.00000018,
+    cacheRead: 0.000000018,
+  },
 }

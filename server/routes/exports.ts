@@ -11,6 +11,7 @@ interface DatasetRow {
   model: string
   conditionLabel: string
   taskId: string
+  prompt?: string | null
   regenIndex: number
   status: string
   responseText: string | null
@@ -122,6 +123,9 @@ export function registerExports(app: FastifyInstance): void {
     }
     interface TaskGroup {
       taskId: string
+      // The task's question text, from the first row seen for this task. Older
+      // exports predate this field, so it may be null.
+      taskPrompt: string | null
       conditions: ConditionGroup[]
       _conditionIndex: Map<string, ConditionGroup>
     }
@@ -138,7 +142,12 @@ export function registerExports(app: FastifyInstance): void {
 
       let task = taskIndex.get(r.taskId)
       if (task === undefined) {
-        task = { taskId: r.taskId, conditions: [], _conditionIndex: new Map() }
+        task = {
+          taskId: r.taskId,
+          taskPrompt: r.prompt ?? null,
+          conditions: [],
+          _conditionIndex: new Map(),
+        }
         taskIndex.set(r.taskId, task)
         tasks.push(task)
         taskIds.push(r.taskId)
@@ -173,6 +182,7 @@ export function registerExports(app: FastifyInstance): void {
     // Strip the private index maps from the serialized payload.
     const cleanTasks = tasks.map((t) => ({
       taskId: t.taskId,
+      taskPrompt: t.taskPrompt,
       conditions: t.conditions.map((c) => ({
         conditionLabel: c.conditionLabel,
         models: c.models.map((m) => ({ model: m.model, regens: m.regens })),

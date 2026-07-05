@@ -40,6 +40,18 @@ describe('collectDataset', () => {
     db.close()
   })
 
+  it('carries each task prompt text, joined per experiment', () => {
+    const { db, experimentId } = seedExperiment()
+    markAllOk(db, experimentId)
+    const rows = collectDataset(db, experimentId)
+    // t1 → 'p1', t2 → 'p2' (from seedExperiment).
+    const t1 = rows.find((r) => r.taskId === 't1')!
+    const t2 = rows.find((r) => r.taskId === 't2')!
+    expect(t1.prompt).toBe('p1')
+    expect(t2.prompt).toBe('p2')
+    db.close()
+  })
+
   it('carries the reasoning trace from reasoning_text (null when absent)', () => {
     const { db, experimentId } = seedExperiment()
     markRunOk(db, experimentId, 0, 'answer')

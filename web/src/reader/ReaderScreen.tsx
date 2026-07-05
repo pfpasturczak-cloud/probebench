@@ -34,6 +34,8 @@ interface ConditionGroup {
 
 interface TaskGroup {
   taskId: string
+  /** The task's question text; null for older exports that predate this field. */
+  taskPrompt?: string | null
   conditions: ConditionGroup[]
 }
 
@@ -55,6 +57,31 @@ type DetailState =
   | { phase: 'loading' }
   | { phase: 'error'; message: string }
   | { phase: 'ready'; data: GroupedExport }
+
+/**
+ * Tooltip copy for the dashboard metrics. Deliberately teaches the precise term
+ * to use in a write-up (Pedro is learning the vocabulary), plain-English first.
+ */
+const TIP = {
+  bookLeak:
+    'How many of the book-condition (B) reasoning traces contain at least one ' +
+    'book-distinctive word. The word for your report: LEAKAGE (or lexical bleed) ' +
+    '— the document’s vocabulary surfacing in the model’s reasoning on an ' +
+    'unrelated task.',
+  controlLeak:
+    'The same count for the control condition (C). Comparing B-leak vs C-leak is ' +
+    'your CONTROL: it separates a book-specific effect from generic ' +
+    '“notices-any-document” behaviour. If C leaks about as much as B, the effect ' +
+    'is not specific to the book.',
+  bookReasoning:
+    'Average REASONING TOKENS (the length of the model’s hidden thinking trace) ' +
+    'across the book-side runs for this task. A proxy for effort/engagement — ' +
+    'noisy at low n. Report it as a mean, and remember n = regens per cell.',
+  controlReasoning:
+    'Average reasoning tokens across the control-side runs. Compare against ' +
+    'book-side: a within-condition, across-model mean. With n=1 this describes, ' +
+    'it does not rank — magnitude claims need more regens.',
+} as const
 
 /** True if this condition looks like the B-book side (vs C-control). */
 function isBookCondition(label: string): boolean {
@@ -82,10 +109,22 @@ function firstRegen(cg: ConditionGroup, model: string): Regen | null {
   return mg?.regens[0] ?? null
 }
 
+/** Resolve a compare pick (model × condition) to its first regen within a task. */
+function pickRegen(taskGroup: TaskGroup | null, pick: RunPick): Regen | null {
+  const cg = taskGroup?.conditions.find((c) => c.conditionLabel === pick.conditionLabel)
+  return cg ? firstRegen(cg, pick.model) : null
+}
+
 interface ModalContent {
   title: string
   book: boolean
   nodes: ReactNode
+}
+
+/** One selectable run cell (a model × condition) inside a task. */
+interface RunPick {
+  model: string
+  conditionLabel: string
 }
 
 export function ReaderScreen() {
@@ -94,6 +133,10 @@ export function ReaderScreen() {
   const [detail, setDetail] = useState<DetailState>({ phase: 'idle' })
   const [activeTask, setActiveTask] = useState<string | null>(null)
   const [modal, setModal] = useState<ModalContent | null>(null)
+  // Per-model collapse state: a model id present in the set is collapsed.
+  const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set())
+  // Compare modal: null when closed, else the two picked run cells.
+  const [compare, setCompare] = useState<{ left: RunPick; right: RunPick } | null>(null)
 
   // Remember what to focus after the modal closes.
   const lastTrigger = useRef<HTMLElement | null>(null)
@@ -190,6 +233,58 @@ export function ReaderScreen() {
     return { bookTotal, bookLeaked, controlTotal, controlLeaked }
   }, [data])
 
+  // Per-task dashboard: leak counts (book/control) + avg reasoning tokens for
+  // JUST the active task. Computed from the same grouped data as the page.
+  const taskStats = useMemo(() => {
+    let bookLeaked = 0,
+      bookTotal = 0,
+      bookReasonSum = 0,
+      bookReasonN = 0
+    let controlLeaked = 0,
+      controlTotal = 0,
+      controlReasonSum = 0,
+      controlReasonN = 0
+    for (const cg of taskGroup?.conditions ?? []) {
+      const book = isBookCondition(cg.conditionLabel)
+      const terms = book ? BOOK_TERMS : CONTROL_TERMS
+      for (const mg of cg.models) {
+        for (const regen of mg.regens) {
+          const leaked = hasLeak(regen.reasoning, terms)
+          const rt = regen.reasoningTokens ?? 0
+          if (book) {
+            bookTotal++
+            if (leaked) bookLeaked++
+            bookReasonSum += rt
+            bookReasonN++
+          } else {
+            controlTotal++
+            if (leaked) controlLeaked++
+            controlReasonSum += rt
+            controlReasonN++
+          }
+        }
+      }
+    }
+    const avg = (sum: number, n: number) => (n > 0 ? Math.round(sum / n) : 0)
+    return {
+      bookLeaked,
+      bookTotal,
+      controlLeaked,
+      controlTotal,
+      bookAvgReasoning: avg(bookReasonSum, bookReasonN),
+      controlAvgReasoning: avg(controlReasonSum, controlReasonN),
+    }
+  }, [taskGroup])
+
+  const toggleCollapsed = useCallback((model: string) => {
+    setCollapsed((prev) => {
+      const next = new Set(prev)
+      if (next.has(model)) next.delete(model)
+      else next.add(model)
+      return next
+    })
+  }, [])
+
   // ---- Modal open/close ----
   const openModal = useCallback((content: ModalContent, trigger: HTMLElement) => {
     lastTrigger.current = trigger
@@ -202,15 +297,48 @@ export function ReaderScreen() {
     lastTrigger.current?.focus()
   }, [])
 
-  // Esc to close, and lock body scroll while open.
+  const openCompare = useCallback((trigger: HTMLElement) => {
+    lastTrigger.current = trigger
+    const models = data?.models ?? []
+    const conds = data?.conditions ?? []
+    // Default: left = first model, right = second (or first) — both first condition.
+    const firstCond = conds[0] ?? ''
+    setCompare({
+      left: { model: models[0] ?? '', conditionLabel: firstCond },
+      right: { model: models[1] ?? models[0] ?? '', conditionLabel: firstCond },
+    })
+  }, [data])
+
+  const closeCompare = useCallback(() => {
+    setCompare(null)
+    lastTrigger.current?.focus()
+  }, [])
+
+  // Any modal open? (leak/answer modal OR compare)
+  const anyModalOpen = modal !== null || compare !== null
+
+  // Esc closes whichever modal is open.
   useEffect(() => {
-    if (!modal) return
+    if (!anyModalOpen) return
     function onKey(e: KeyboardEvent) {
-      if (e.key === 'Escape') closeModal()
+      if (e.key === 'Escape') {
+        if (compare) closeCompare()
+        else closeModal()
+      }
     }
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
-  }, [modal, closeModal])
+  }, [anyModalOpen, compare, closeCompare, closeModal])
+
+  // Lock body scroll while ANY modal is open; restore on close/unmount.
+  useEffect(() => {
+    if (!anyModalOpen) return
+    const prev = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => {
+      document.body.style.overflow = prev
+    }
+  }, [anyModalOpen])
 
   return (
     <section className="reader" aria-labelledby="reader-title">
@@ -287,6 +415,42 @@ export function ReaderScreen() {
             )}
           </div>
 
+          {activeTaskId && (
+            <div
+              className="reader-dash"
+              role="group"
+              aria-label={`Metrics for ${activeTaskId}`}
+            >
+              <DashCell
+                book
+                label="book · leak"
+                value={taskStats.bookLeaked}
+                unit={`/ ${taskStats.bookTotal} traces`}
+                valueClass="leak"
+                tip={TIP.bookLeak}
+              />
+              <DashCell
+                label="control · leak"
+                value={taskStats.controlLeaked}
+                unit={`/ ${taskStats.controlTotal} traces`}
+                tip={TIP.controlLeak}
+              />
+              <DashCell
+                book
+                label="book · avg reasoning"
+                value={taskStats.bookAvgReasoning}
+                unit="tok"
+                tip={TIP.bookReasoning}
+              />
+              <DashCell
+                label="control · avg reasoning"
+                value={taskStats.controlAvgReasoning}
+                unit="tok"
+                tip={TIP.controlReasoning}
+              />
+            </div>
+          )}
+
           {data.taskIds.length > 0 && (
             <nav className="reader-tasknav" aria-label="Tasks">
               {data.taskIds.map((tid) => (
@@ -300,16 +464,30 @@ export function ReaderScreen() {
                   {tid}
                 </button>
               ))}
+              <button
+                type="button"
+                className="reader-compare-btn"
+                onClick={(e) => openCompare(e.currentTarget)}
+              >
+                Compare two
+              </button>
             </nav>
           )}
 
           {/*
-            The dataset rows don't carry the original prompt text, so we show the
-            taskId as the heading. LIMITATION: wire the prompt through the API to
-            show the real question here in a future task.
+            Show the real question when the export carries it (taskPrompt). Older
+            exports predate that field, so fall back to the taskId.
           */}
-          <p className="reader-taskq" title="Prompt text is not available in the export; showing the task id.">
-            {activeTaskId}
+          <p
+            className="reader-taskq"
+            data-testid="reader-taskq"
+            title={
+              taskGroup?.taskPrompt
+                ? undefined
+                : 'This export predates prompt capture; showing the task id.'
+            }
+          >
+            {taskGroup?.taskPrompt || activeTaskId}
           </p>
 
           {taskGroup &&
@@ -320,6 +498,8 @@ export function ReaderScreen() {
                   model={model}
                   taskGroup={taskGroup}
                   onOpen={openModal}
+                  collapsed={collapsed.has(model)}
+                  onToggle={() => toggleCollapsed(model)}
                 />
               ),
             )}
@@ -355,7 +535,172 @@ export function ReaderScreen() {
           </div>
         </div>
       )}
+
+      {compare && data && (
+        <CompareModal
+          taskId={activeTaskId ?? ''}
+          taskGroup={taskGroup}
+          models={data.models}
+          conditions={data.conditions}
+          picks={compare}
+          onChange={setCompare}
+          onClose={closeCompare}
+        />
+      )}
     </section>
+  )
+}
+
+interface CompareModalProps {
+  taskId: string
+  taskGroup: TaskGroup | null
+  models: string[]
+  conditions: string[]
+  picks: { left: RunPick; right: RunPick }
+  onChange: (next: { left: RunPick; right: RunPick }) => void
+  onClose: () => void
+}
+
+/** A side of the compare modal: full reasoning (highlighted) + full answer. */
+function CompareSide({ taskGroup, pick }: { taskGroup: TaskGroup | null; pick: RunPick }) {
+  const book = isBookCondition(pick.conditionLabel)
+  const terms = termsForCondition(pick.conditionLabel)
+  const regen = pickRegen(taskGroup, pick)
+  const reasoning = regen?.reasoning ?? null
+  const nodes = reasoning ? highlightTerms(reasoning, terms) : null
+
+  return (
+    <div className={book ? 'reader-cmp-col book' : 'reader-cmp-col'}>
+      <div className={book ? 'reader-cmp-cond book' : 'reader-cmp-cond'}>
+        {pick.conditionLabel}
+      </div>
+      <div className="reader-cmp-model">{pick.model}</div>
+      <div className="reader-cmp-section">reasoning trace</div>
+      {nodes ? (
+        <div className="reader-cmp-reasoning">{nodes}</div>
+      ) : (
+        <div className="reader-empty">(no reasoning returned)</div>
+      )}
+      <div className="reader-cmp-section">answer</div>
+      <div className="reader-cmp-answer">{regen?.responseText ?? '— no response'}</div>
+    </div>
+  )
+}
+
+function CompareModal({
+  taskId,
+  taskGroup,
+  models,
+  conditions,
+  picks,
+  onChange,
+  onClose,
+}: CompareModalProps) {
+  const setSide = (side: 'left' | 'right', patch: Partial<RunPick>) =>
+    onChange({ ...picks, [side]: { ...picks[side], ...patch } })
+
+  const bookLeft = isBookCondition(picks.left.conditionLabel)
+  const bookRight = isBookCondition(picks.right.conditionLabel)
+
+  return (
+    <div
+      className="reader-backdrop"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) onClose()
+      }}
+    >
+      <div
+        className="reader-modal compare"
+        role="dialog"
+        aria-modal="true"
+        aria-label={`Compare · ${taskId}`}
+      >
+        <div className="reader-modal-head">
+          <span className="reader-modal-title">Compare · {taskId}</span>
+          <button
+            type="button"
+            className="reader-modal-close"
+            aria-label="Close"
+            onClick={onClose}
+          >
+            ✕
+          </button>
+        </div>
+
+        <div className="reader-cmp-pickers">
+          {(['left', 'right'] as const).map((side) => {
+            const bookSide = side === 'left' ? bookLeft : bookRight
+            return (
+              <div
+                key={side}
+                className={bookSide ? 'reader-cmp-picker book' : 'reader-cmp-picker'}
+              >
+                <span className="reader-cmp-side-label">{side}</span>
+                <select
+                  aria-label={`${side} model`}
+                  value={picks[side].model}
+                  onChange={(e) => setSide(side, { model: e.target.value })}
+                >
+                  {models.map((m) => (
+                    <option key={m} value={m}>
+                      {m}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  aria-label={`${side} condition`}
+                  value={picks[side].conditionLabel}
+                  onChange={(e) => setSide(side, { conditionLabel: e.target.value })}
+                >
+                  {conditions.map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )
+          })}
+        </div>
+
+        <div className="reader-cmp-body">
+          <CompareSide taskGroup={taskGroup} pick={picks.left} />
+          <CompareSide taskGroup={taskGroup} pick={picks.right} />
+        </div>
+      </div>
+    </div>
+  )
+}
+
+interface DashCellProps {
+  label: string
+  value: number
+  unit: string
+  tip: string
+  book?: boolean
+  valueClass?: string
+}
+
+/**
+ * One dashboard metric with a styled, keyboard-reachable teaching tooltip.
+ * The cell is focusable; the tooltip (role="note") reveals on hover OR focus via
+ * CSS (:hover / :focus-within) — no JS state, no native `title` delay.
+ */
+function DashCell({ label, value, unit, tip, book, valueClass }: DashCellProps) {
+  return (
+    <div
+      className={book ? 'reader-dash-cell book' : 'reader-dash-cell'}
+      tabIndex={0}
+      aria-label={`${label}: ${value} ${unit}`}
+    >
+      <div className="reader-dash-k">{label}</div>
+      <div className={valueClass ? `reader-dash-v ${valueClass}` : 'reader-dash-v'}>
+        {value} <span className="reader-dash-u">{unit}</span>
+      </div>
+      <span className="reader-dash-tip" role="note">
+        {tip}
+      </span>
+    </div>
   )
 }
 
@@ -371,9 +716,11 @@ interface ModelBlockProps {
   model: string
   taskGroup: TaskGroup
   onOpen: (content: ModalContent, trigger: HTMLElement) => void
+  collapsed: boolean
+  onToggle: () => void
 }
 
-function ModelBlock({ model, taskGroup, onOpen }: ModelBlockProps) {
+function ModelBlock({ model, taskGroup, onOpen, collapsed, onToggle }: ModelBlockProps) {
   // Order the pair as book-first, then everything else.
   const sides = [...taskGroup.conditions].sort((a, b) => {
     const ab = isBookCondition(a.conditionLabel) ? 0 : 1
@@ -381,14 +728,58 @@ function ModelBlock({ model, taskGroup, onOpen }: ModelBlockProps) {
     return ab - bb
   })
 
+  // Per-condition leak tags stay visible even when collapsed, so the page is
+  // scannable without expanding every block.
+  const tags = sides.map((cg) => {
+    const book = isBookCondition(cg.conditionLabel)
+    const terms = termsForCondition(cg.conditionLabel)
+    const regen = firstRegen(cg, model)
+    const count = countLeakTerms(regen?.reasoning ?? null, terms)
+    const noReasoning = regen != null && !regen.reasoning
+    const side = book ? 'B' : 'C'
+    let label: string
+    let cls: string
+    if (noReasoning) {
+      label = `${side} · no reasoning`
+      cls = 'reader-tag'
+    } else if (count > 0) {
+      label = `${side} · ${count} term${count === 1 ? '' : 's'}`
+      cls = 'reader-tag leak'
+    } else {
+      label = `${side} · clean`
+      cls = 'reader-tag clean'
+    }
+    return { key: cg.conditionLabel, label, cls }
+  })
+
   return (
-    <div className="reader-modelblock">
-      <div className="reader-modelname">{model}</div>
-      <div className="reader-pair">
-        {sides.map((cg) => (
-          <ConditionSide key={cg.conditionLabel} cg={cg} model={model} onOpen={onOpen} />
-        ))}
-      </div>
+    <div className={collapsed ? 'reader-modelblock collapsed' : 'reader-modelblock'}>
+      <button
+        type="button"
+        className="reader-modelhead"
+        aria-expanded={!collapsed}
+        aria-label={`Toggle ${model}`}
+        onClick={onToggle}
+      >
+        <span className="reader-chevron" aria-hidden="true">
+          ▾
+        </span>
+        <span className="reader-modelname">{model}</span>
+        <span className="reader-collapsetags">
+          {tags.map((t) => (
+            <span key={t.key} className={t.cls}>
+              {t.label}
+            </span>
+          ))}
+        </span>
+      </button>
+      {!collapsed && (
+        <div className="reader-pair">
+          {sides.map((cg) => (
+            <ConditionSide key={cg.conditionLabel} cg={cg} model={model} onOpen={onOpen} />
+          ))}
+        </div>
+      )}
     </div>
   )
 }

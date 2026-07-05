@@ -126,10 +126,129 @@
   font-style: italic;
 }
 
+/* per-task metrics dashboard */
+.reader-dash {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 1px;
+  background: var(--hair);
+  border: 1px solid var(--hair);
+  margin: 22px 0 4px;
+}
+.reader-dash-cell {
+  background: var(--ground);
+  padding: 12px 16px;
+  position: relative;
+  cursor: help;
+}
+.reader-dash-cell.book {
+  background: var(--book-paper);
+}
+.reader-dash-cell:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+/* Styled teaching tooltip — hidden until the cell is hovered or focused. */
+.reader-dash-tip {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: calc(100% + 6px);
+  z-index: 20;
+  background: var(--ink);
+  color: var(--ground);
+  font-family: var(--mono);
+  font-size: 11.5px;
+  line-height: 1.55;
+  letter-spacing: 0.01em;
+  text-transform: none;
+  padding: 11px 13px;
+  border-radius: 3px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(3px);
+  transition: opacity 0.12s ease, transform 0.12s ease, visibility 0.12s;
+  pointer-events: none;
+}
+.reader-dash-cell:hover .reader-dash-tip,
+.reader-dash-cell:focus-within .reader-dash-tip,
+.reader-dash-cell:focus .reader-dash-tip {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0);
+}
+@media (prefers-reduced-motion: reduce) {
+  .reader-dash-tip {
+    transition: opacity 0.12s ease, visibility 0.12s;
+    transform: none;
+  }
+}
+.reader-dash-k {
+  font-family: var(--mono);
+  font-size: 9.5px;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: #a5a5a5;
+  margin-bottom: 6px;
+}
+.reader-dash-v {
+  font-family: var(--serif);
+  font-size: 22px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+.reader-dash-v.leak {
+  color: var(--leak);
+}
+.reader-dash-u {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: #9a9a9a;
+}
+
+.reader-compare-btn {
+  margin-left: auto;
+  font-family: var(--mono);
+  font-size: 12px;
+  letter-spacing: 0.03em;
+  padding: 7px 15px;
+  border: 1px solid var(--accent);
+  background: var(--ground);
+  color: var(--ink);
+  cursor: pointer;
+}
+.reader-compare-btn:hover {
+  background: var(--wash);
+}
+.reader-compare-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 .reader-modelblock {
   margin: 34px 0;
   border-top: 1px solid var(--ink);
   padding-top: 4px;
+}
+/* Collapsible header — a full-width toggle button. */
+.reader-modelhead {
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  background: none;
+  border: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 0 2px;
+}
+.reader-modelhead:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 .reader-modelname {
   font-family: var(--mono);
@@ -137,7 +256,38 @@
   letter-spacing: 0.03em;
   text-transform: uppercase;
   color: var(--accent);
-  padding: 12px 0 2px;
+}
+.reader-chevron {
+  font-size: 10px;
+  color: #9a9a9a;
+  width: 10px;
+  transition: transform 0.15s ease;
+}
+.reader-modelblock.collapsed .reader-chevron {
+  transform: rotate(-90deg);
+}
+.reader-collapsetags {
+  display: flex;
+  gap: 6px;
+  margin-left: 6px;
+}
+.reader-tag {
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 0.03em;
+  padding: 1px 6px;
+  border-radius: 2px;
+  border: 1px solid var(--hair-strong);
+  color: #9a9a9a;
+}
+.reader-tag.leak {
+  color: var(--leak);
+  border-color: var(--leak);
+}
+@media (prefers-reduced-motion: reduce) {
+  .reader-chevron {
+    transition: none;
+  }
 }
 
 .reader-pair {
@@ -350,6 +500,105 @@ mark {
   line-height: 1.72;
   color: var(--ink);
   white-space: pre-wrap;
+}
+
+/* ---- Compare modal (wide, two columns) ---- */
+.reader-modal.compare {
+  max-width: 1040px;
+  max-height: 88vh;
+}
+.reader-cmp-pickers {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1px;
+  background: var(--hair);
+  border-bottom: 1px solid var(--hair);
+}
+.reader-cmp-picker {
+  background: var(--wash);
+  padding: 12px 20px;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.reader-cmp-picker.book {
+  background: #f7f2ee;
+}
+.reader-cmp-picker select {
+  font-family: var(--mono);
+  font-size: 12px;
+  border: 1px solid var(--hair-strong);
+  padding: 5px 8px;
+  background: var(--ground);
+}
+.reader-cmp-side-label {
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #9a9a9a;
+}
+.reader-cmp-body {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1px;
+  background: var(--hair);
+  overflow: hidden;
+}
+.reader-cmp-col {
+  background: var(--ground);
+  overflow-y: auto;
+  padding: 20px 24px 28px;
+  max-height: 62vh;
+}
+.reader-cmp-col.book {
+  background: var(--book-paper);
+}
+.reader-cmp-cond {
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #9a9a9a;
+  margin-bottom: 4px;
+}
+.reader-cmp-cond.book {
+  color: var(--leak);
+}
+.reader-cmp-model {
+  font-family: var(--serif);
+  font-size: 17px;
+  margin-bottom: 16px;
+}
+.reader-cmp-section {
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #a5a5a5;
+  margin: 18px 0 8px;
+}
+.reader-cmp-reasoning {
+  font-size: 13.5px;
+  line-height: 1.72;
+  color: var(--ink-soft);
+}
+.reader-cmp-answer {
+  font-family: var(--serif);
+  font-size: 15.5px;
+  line-height: 1.7;
+  color: var(--ink);
+  white-space: pre-wrap;
+}
+
+@media (max-width: 720px) {
+  .reader-dash {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .reader-cmp-pickers,
+  .reader-cmp-body {
+    grid-template-columns: 1fr;
+  }
 }
 
 @keyframes reader-fade {

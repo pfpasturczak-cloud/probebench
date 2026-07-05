@@ -15,6 +15,7 @@ function row(over: Record<string, unknown> = {}) {
     model: 'm/one',
     conditionLabel: 'B',
     taskId: 't1',
+    prompt: 'the question for t1',
     regenIndex: 0,
     status: 'ok',
     responseText: 'the answer',
@@ -89,6 +90,28 @@ describe('server: exports routes', () => {
       expect(regen.reasoningTokens).toBe(5)
       expect(regen.completionTokens).toBe(20)
       expect(regen.latencyMs).toBe(123)
+    } finally {
+      await app.close()
+      rmSync(base, { recursive: true, force: true })
+    }
+  })
+
+  it('GET /exports/:name carries each task prompt as taskPrompt', async () => {
+    const base = mkdtempSync(join(tmpdir(), 'pb-out-'))
+    const dir = join(base, 'demo')
+    mkdirSync(dir, { recursive: true })
+    const rows = [
+      row({ taskId: 't1', conditionLabel: 'B', prompt: 'QUESTION ONE' }),
+      row({ taskId: 't2', conditionLabel: 'B', prompt: 'QUESTION TWO' }),
+    ]
+    writeFileSync(join(dir, 'dataset.jsonl'), rows.map((r) => JSON.stringify(r)).join('\n') + '\n')
+    const app = buildApp({ dbPath: ':memory:', outBaseDir: base })
+    try {
+      const body = (await app.inject({ method: 'GET', url: '/exports/demo' })).json()
+      const t1 = body.tasks.find((t: { taskId: string }) => t.taskId === 't1')
+      const t2 = body.tasks.find((t: { taskId: string }) => t.taskId === 't2')
+      expect(t1.taskPrompt).toBe('QUESTION ONE')
+      expect(t2.taskPrompt).toBe('QUESTION TWO')
     } finally {
       await app.close()
       rmSync(base, { recursive: true, force: true })
