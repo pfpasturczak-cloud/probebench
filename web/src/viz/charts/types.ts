@@ -19,8 +19,10 @@ export type Requirement = { ok: true } | { ok: false; reason: string }
 export interface ChartOpts {
   /** Which metric to plot, by key (e.g. 'reasoningTokens', 'judge'). Chart-defined default. */
   metric?: string
-  /** Called when the user selects a run (dot/cell), for the host to open it. */
+  /** Called when the user selects an individual run (a per-run dot). */
   onSelectRun?: (runId: string) => void
+  /** Called when the user selects a (model, condition) cell (e.g. a slope endpoint). */
+  onSelectCell?: (model: string, condition: string) => void
   /** Visual skin. 'light' is the editorial app default; 'dark' is the poster. */
   skin?: 'light' | 'dark'
   /** When true, charts render their final state without entrance/loop motion. */
