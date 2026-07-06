@@ -8,7 +8,14 @@
 
 **Tech Stack:** TypeScript, React 19 (wrapper only), Vite, Vitest + Testing Library (jsdom), Express-style server in `server/`, no chart libraries.
 
-**Reference implementation:** `docs/mockups/viz-concepts-v6.html` contains working, verified versions of all seven charts as IIFEs (`slope()`, `swarm()`, `heat()`, `radars()`, `ruler()`, `flow()`, `map07()`) plus the PCA math in Python (session history) — port them, do not reinvent. Palette, motion rules, and copy live there too. `docs/mockups/scores.mock.json` is the scores.json schema example.
+**Reference implementation:** `docs/mockups/viz-concepts-v7.html` contains working, verified versions of all seven charts as IIFEs (`slope()`, `swarm()`, `heat()`, `radars()`, `ruler()`, `flow()`, `map07()`) plus the PCA math in Python (session history) — port them, do not reinvent. Palette, motion rules, and copy live there too. `docs/mockups/scores.mock.json` is the scores.json schema example.
+
+**AMENDMENTS (v7 mockup, 2026-07-06 — Pedro's review round; these override the task text below where they differ):**
+- **Task 1.2 slope:** model chips are EXCLUDE toggles — all models visible by default, clicking removes one (keep ≥1); hover still isolates temporarily. Y-axis gets a rotated title from the metric name. Endpoints are clickable per condition (`opts.onSelectCell(model, condition)` → the app shows a sample answer for that framing); the faint per-run pole dots are clickable (`opts.onSelectRun(runId)`). Mouse clicks must not show a focus ring (`:focus` none, `:focus-visible` styled).
+- **Task 1.3 strip:** add viewBox zoom/pan: wheel zoom-at-cursor (clamped ~0.9–7×), drag-background pan, double-click reset, −/+/reset buttons; past ~2.4× each dot shows a constant-screen-size label (task·regen · reasoning tokens · words). Proximity/hover thresholds scale with zoom.
+- **Task 4.2 map:** hubs are STATIC handles — no hover bounce; they move only while dragged (and shoulder each other), then spring home. Separation between dots is a velocity force (not position snap) + extra low-speed damping; the sim SLEEPS when settled (busy = pointer/drag/pan or maxV > 0.25; sleep after 40 calm frames; wake on any interaction) — extend the physics tests: after release, sim reports asleep within 300 steps. Hubs and their verdict labels fade as zoom passes ~1.5–2.4× so the runs underneath read. ALL four models get a two-line verdict label (white title line, grey evidence line) placed by greedy no-overlap search (below/above/lower/higher candidates).
+- **Task 4.3 flow:** add a ↻ replay control (re-triggers the panel's draw-in). Hovering a model name or a cold/warm label isolates that GROUP of ribbons and re-runs their draw animation; single-ribbon hover isolation stays.
+- **Task 4.5 agreement:** every dot click opens the run's detail (judge votes, unanimous/split, transcript link).
 
 **Conventions (read first):**
 - TDD every task: failing test → implement → pass → commit. Engine tests: `npm test` (repo root). Web tests: `cd web && npm test`. Server tests follow the existing pattern in `server/app.test.ts`.

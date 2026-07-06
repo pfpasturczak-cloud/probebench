@@ -2,7 +2,12 @@
 
 **Date:** 2026-07-06
 **Status:** approved direction (Pedro, via mockup iterations v1–v6); this doc locks the architecture.
-**Mockup:** `docs/mockups/viz-concepts-v6.html` (self-contained, real study-02 data) · Artifact `a6410f6e-a14f-4072-992e-d5778c0269d5`
+**Mockup:** `docs/mockups/viz-concepts-v7.html` (self-contained, real study-02 data) · Artifact `a6410f6e-a14f-4072-992e-d5778c0269d5`
+**v7 (2026-07-06, after Pedro's chart-by-chart review):** slope = exclude-chips + per-condition
+quote endpoints + clickable run dots + axis title; strip gains zoom/pan + semantic labels;
+agreement strip gains click-to-run; flow gains replay + group isolation (model / framing)
+with re-draw; map hubs are static handles that fade on zoom, all four models carry
+no-overlap verdict labels, and the simulation settles + sleeps (no idle jiggle).
 **Mock data:** `docs/mockups/scores.mock.json` (synthetic per-run judge scores, real cell means, flagged MOCK)
 
 ## Goal
