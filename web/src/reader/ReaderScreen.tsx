@@ -4,6 +4,8 @@ import { highlightTerms } from './leakHighlight'
 import { BOOK_TERMS, CONTROL_TERMS, termsForCondition } from './leakTerms'
 import { Chart } from '../viz/Chart'
 import { CHARTS } from '../viz/charts'
+import { ReportComposer } from './ReportComposer'
+import type { Composition } from './ReportComposer'
 import { toReportData } from '../viz/data'
 import type { ScoresDoc } from '../viz/data'
 import './reader.css'
@@ -224,6 +226,20 @@ export function ReaderScreen() {
     [reportData],
   )
   const [chartsOpen, setChartsOpen] = useState(true)
+
+  // The composed selection drives which available charts actually render, in
+  // registry order. Null until the composer reports (it seeds from report.json
+  // or defaults to all available), during which we show every available chart so
+  // the block is never briefly empty.
+  const [composition, setComposition] = useState<Composition | null>(null)
+  // A fresh export starts with no composition decided yet.
+  useEffect(() => {
+    setComposition(null)
+  }, [selectedName])
+  const composedCharts = useMemo(() => {
+    if (composition === null) return availableCharts
+    return availableCharts.filter((c) => composition.charts.includes(c.meta.id))
+  }, [availableCharts, composition])
 
   // Leakage headline: across ALL tasks, count book traces with ≥1 book term
   // vs control traces with ≥1 control term. Honest contrast.
@@ -451,7 +467,12 @@ export function ReaderScreen() {
               </button>
               {chartsOpen && (
                 <div className="reader-charts-body">
-                  {availableCharts.map((chart) => (
+                  <ReportComposer
+                    data={reportData}
+                    exportName={data.name}
+                    onChange={setComposition}
+                  />
+                  {composedCharts.map((chart) => (
                     <figure key={chart.meta.id} className="reader-chart">
                       <figcaption className="reader-chart-cap">{chart.meta.title}</figcaption>
                       <Chart

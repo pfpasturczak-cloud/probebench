@@ -67,10 +67,19 @@ const GROUPED = {
   ],
 }
 
-function stubFetch(grouped: unknown = GROUPED, exportsBody: unknown = EXPORTS) {
+function stubFetch(
+  grouped: unknown = GROUPED,
+  exportsBody: unknown = EXPORTS,
+  report: { status: number; body: unknown } = { status: 404, body: { error: 'not found' } },
+) {
   vi.stubGlobal(
     'fetch',
-    vi.fn(async (url: string) => {
+    vi.fn(async (url: string, init?: RequestInit) => {
+      // report composition GET/POST (both end in /report)
+      if (/\/api\/exports\/[^/]+\/report$/.test(url)) {
+        if (init?.method === 'POST') return json({ ok: true })
+        return json(report.body, report.status)
+      }
       if (/\/api\/exports\/[^/]+$/.test(url)) return json(grouped)
       if (/\/api\/exports$/.test(url)) return json(exportsBody)
       throw new Error(`unexpected fetch: ${url}`)
@@ -451,5 +460,21 @@ describe('ReaderScreen', () => {
     const charts = screen.getByRole('region', { name: /charts/i })
     // bubble's default metric becomes the judge mean when scores exist.
     expect(charts.textContent?.toLowerCase()).toMatch(/judge|confabulation/)
+  })
+
+  it('renders only the composed charts (composition = [strip])', async () => {
+    stubFetch(GROUPED, EXPORTS, {
+      status: 200,
+      body: { version: 1, charts: ['strip'], skin: 'light' },
+    })
+    const { container } = render(<ReaderScreen />)
+    await screen.findByRole('region', { name: /charts/i })
+    // Assert on rendered chart FIGURES (not the composer's checkbox labels,
+    // which list every chart title regardless of the composition).
+    await waitFor(() => {
+      const caps = [...container.querySelectorAll('.reader-chart-cap')].map((e) => e.textContent)
+      expect(caps).toHaveLength(1)
+      expect(caps[0]).toMatch(/Every run/i)
+    })
   })
 })
