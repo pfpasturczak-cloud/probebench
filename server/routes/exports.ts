@@ -1,7 +1,13 @@
 import type { FastifyInstance } from 'fastify'
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { parseScores, type ScoresDoc } from '../../src/export/scores.js'
+import { parseReportConfig } from '../../src/export/reportConfig.js'
+
+/** A safe export name is a bare directory, never a path. */
+function isUnsafeName(name: string): boolean {
+  return name.includes('/') || name.includes('\\') || name.includes('..')
+}
 
 /**
  * One parsed line of a `dataset.jsonl`. Only the fields the reader UI needs are
@@ -214,5 +220,45 @@ export function registerExports(app: FastifyInstance): void {
       scores,
       ...(scoresError !== undefined ? { scoresError } : {}),
     })
+  })
+
+  // GET /exports/:name/report — read the saved report composition. A missing
+  // file is 404: the client reads that as "no composition yet → default to
+  // every available chart".
+  app.get<{ Params: { name: string } }>('/exports/:name/report', async (request, reply) => {
+    const { name } = request.params
+    if (isUnsafeName(name)) return reply.code(400).send({ error: 'invalid name' })
+
+    const reportPath = join(app.probebench.outBaseDir, name, 'report.json')
+    if (!existsSync(reportPath)) return reply.code(404).send({ error: 'not found' })
+
+    try {
+      const config = parseReportConfig(readFileSync(reportPath, 'utf8'))
+      return reply.code(200).send(config)
+    } catch (err) {
+      // A corrupt report.json shouldn't 500; treat it as "no valid composition".
+      return reply.code(404).send({ error: err instanceof Error ? err.message : 'invalid report.json' })
+    }
+  })
+
+  // POST /exports/:name/report — persist a report composition. The body is
+  // validated (unknown chart ids or skins are rejected 400) before it is written
+  // to out/<name>/report.json, so bad compositions never reach disk.
+  app.post<{ Params: { name: string }; Body: unknown }>('/exports/:name/report', async (request, reply) => {
+    const { name } = request.params
+    if (isUnsafeName(name)) return reply.code(400).send({ error: 'invalid name' })
+
+    const dir = join(app.probebench.outBaseDir, name)
+    if (!existsSync(dir)) return reply.code(404).send({ error: 'export not found' })
+
+    let config
+    try {
+      config = parseReportConfig(request.body)
+    } catch (err) {
+      return reply.code(400).send({ error: err instanceof Error ? err.message : 'invalid composition' })
+    }
+
+    writeFileSync(join(dir, 'report.json'), JSON.stringify(config, null, 2))
+    return reply.code(200).send(config)
   })
 }

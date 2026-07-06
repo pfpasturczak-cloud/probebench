@@ -228,4 +228,70 @@ describe('server: exports routes', () => {
       rmSync(base, { recursive: true, force: true })
     }
   })
+
+  it('GET /exports/:name/report is 404 when no composition is saved', async () => {
+    const { base } = setupDemo()
+    const app = buildApp({ dbPath: ':memory:', outBaseDir: base })
+    try {
+      const res = await app.inject({ method: 'GET', url: '/exports/demo/report' })
+      expect(res.statusCode).toBe(404)
+    } finally {
+      await app.close()
+      rmSync(base, { recursive: true, force: true })
+    }
+  })
+
+  it('POST then GET /exports/:name/report round-trips the composition', async () => {
+    const { base } = setupDemo()
+    const app = buildApp({ dbPath: ':memory:', outBaseDir: base })
+    try {
+      const post = await app.inject({
+        method: 'POST',
+        url: '/exports/demo/report',
+        payload: { version: 1, charts: ['slope', 'bubble'], skin: 'dark' },
+      })
+      expect(post.statusCode).toBe(200)
+
+      const get = await app.inject({ method: 'GET', url: '/exports/demo/report' })
+      expect(get.statusCode).toBe(200)
+      const body = get.json()
+      expect(body.charts).toEqual(['slope', 'bubble'])
+      expect(body.skin).toBe('dark')
+    } finally {
+      await app.close()
+      rmSync(base, { recursive: true, force: true })
+    }
+  })
+
+  it('POST /exports/:name/report rejects an unknown chart id with 400', async () => {
+    const { base } = setupDemo()
+    const app = buildApp({ dbPath: ':memory:', outBaseDir: base })
+    try {
+      const res = await app.inject({
+        method: 'POST',
+        url: '/exports/demo/report',
+        payload: { version: 1, charts: ['slope', 'bogus'], skin: 'light' },
+      })
+      expect(res.statusCode).toBe(400)
+    } finally {
+      await app.close()
+      rmSync(base, { recursive: true, force: true })
+    }
+  })
+
+  it('POST /exports/:name/report guards against a path-traversal name', async () => {
+    const { base } = setupDemo()
+    const app = buildApp({ dbPath: ':memory:', outBaseDir: base })
+    try {
+      const res = await app.inject({
+        method: 'POST',
+        url: '/exports/..%2Fx/report',
+        payload: { version: 1, charts: [], skin: 'light' },
+      })
+      expect(res.statusCode).toBe(400)
+    } finally {
+      await app.close()
+      rmSync(base, { recursive: true, force: true })
+    }
+  })
 })
