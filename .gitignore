@@ -5,3 +5,4 @@ data/
 dist/
 out/
 /probebench.db
+.worktrees/
