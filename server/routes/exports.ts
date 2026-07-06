@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { parseScores, type ScoresDoc } from '../../src/export/scores.js'
 
 /**
  * One parsed line of a `dataset.jsonl`. Only the fields the reader UI needs are
@@ -189,12 +190,29 @@ export function registerExports(app: FastifyInstance): void {
       })),
     }))
 
+    // Judge scores travel with the export when present. Their absence is normal
+    // (an unjudged probe) → scores: null. A present-but-invalid scores.json must
+    // degrade to scores: null + a scoresError string, NOT fail the whole export
+    // read — the runs are still worth serving without their scores.
+    let scores: ScoresDoc | null = null
+    let scoresError: string | undefined
+    const scoresPath = join(app.probebench.outBaseDir, name, 'scores.json')
+    if (existsSync(scoresPath)) {
+      try {
+        scores = parseScores(readFileSync(scoresPath, 'utf8'))
+      } catch (err) {
+        scoresError = err instanceof Error ? err.message : String(err)
+      }
+    }
+
     return reply.code(200).send({
       name,
       tasks: cleanTasks,
       models: [...modelSet].sort(),
       conditions: [...conditionSet].sort(),
       taskIds,
+      scores,
+      ...(scoresError !== undefined ? { scoresError } : {}),
     })
   })
 }

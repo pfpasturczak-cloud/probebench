@@ -45,6 +45,26 @@ function setupDemo(): { base: string; generatedAt: number } {
   return { base, generatedAt }
 }
 
+/** A minimal, schema-valid scores.json document for the demo export. */
+function validScores() {
+  return {
+    experimentId: 'exp1',
+    rubric: { name: 'confabulation', scale: [0, 3], anchors: { '0': 'decline', '3': 'fabrication' } },
+    judges: [{ id: 'judge-1', kind: 'tier1-agent', blinded: true }],
+    humanAnchors: [],
+    scores: [
+      {
+        runId: 'exp1:run:0',
+        model: 'm/one',
+        condition: 'B',
+        taskId: 't1',
+        regenIndex: 0,
+        judgeScores: { 'judge-1': 2 },
+      },
+    ],
+  }
+}
+
 describe('server: exports routes', () => {
   it('GET /exports lists demo with runCount + generatedAt', async () => {
     const { base, generatedAt } = setupDemo()
@@ -151,6 +171,58 @@ describe('server: exports routes', () => {
       const res = await app.inject({ method: 'GET', url: '/exports' })
       expect(res.statusCode).toBe(200)
       expect(res.json()).toEqual({ exports: [] })
+    } finally {
+      await app.close()
+      rmSync(base, { recursive: true, force: true })
+    }
+  })
+
+  it('GET /exports/:name attaches parsed scores when scores.json is present', async () => {
+    const { base } = setupDemo()
+    writeFileSync(join(base, 'demo', 'scores.json'), JSON.stringify(validScores()))
+    const app = buildApp({ dbPath: ':memory:', outBaseDir: base })
+    try {
+      const res = await app.inject({ method: 'GET', url: '/exports/demo' })
+      expect(res.statusCode).toBe(200)
+      const body = res.json()
+      expect(body.scores).not.toBeNull()
+      expect(body.scores.experimentId).toBe('exp1')
+      expect(body.scores.scores[0].judgeScores['judge-1']).toBe(2)
+      expect(body.scoresError).toBeUndefined()
+    } finally {
+      await app.close()
+      rmSync(base, { recursive: true, force: true })
+    }
+  })
+
+  it('GET /exports/:name returns scores: null when scores.json is absent', async () => {
+    const { base } = setupDemo()
+    const app = buildApp({ dbPath: ':memory:', outBaseDir: base })
+    try {
+      const res = await app.inject({ method: 'GET', url: '/exports/demo' })
+      expect(res.statusCode).toBe(200)
+      expect(res.json().scores).toBeNull()
+    } finally {
+      await app.close()
+      rmSync(base, { recursive: true, force: true })
+    }
+  })
+
+  it('GET /exports/:name reports scoresError (not 500) for an invalid scores.json', async () => {
+    const { base } = setupDemo()
+    // A score of 7 violates the rubric scale [0, 3] — the guard must reject it,
+    // but a bad scores.json must not take down the whole export read.
+    const bad = validScores()
+    bad.scores[0].judgeScores['judge-1'] = 7
+    writeFileSync(join(base, 'demo', 'scores.json'), JSON.stringify(bad))
+    const app = buildApp({ dbPath: ':memory:', outBaseDir: base })
+    try {
+      const res = await app.inject({ method: 'GET', url: '/exports/demo' })
+      expect(res.statusCode).toBe(200)
+      const body = res.json()
+      expect(body.scores).toBeNull()
+      expect(typeof body.scoresError).toBe('string')
+      expect(body.scoresError).toMatch(/scale/)
     } finally {
       await app.close()
       rmSync(base, { recursive: true, force: true })
