@@ -44,6 +44,12 @@ export const CHART_CSS = `
 .pb-chart .swarm-dot.faded { opacity: 0.12 !important; }
 .pb-chart.inview .swarm-dot { animation: pb-pop .35s ease var(--d, 0ms) both; }
 
+/* ----- bubble matrix (03) ----- */
+.pb-chart .bcell { transition: r .55s cubic-bezier(.4,0,.2,1); }
+.pb-chart .mbtn { font-family: ui-monospace, Menlo, monospace; font-size: 11.5px; padding: 5px 12px; border: 1px solid #cfcfcf; background: #fff; cursor: pointer; }
+.pb-chart .mbtn[aria-pressed="true"] { background: #111; color: #fff; border-color: #111; }
+.pb-chart .mbtn:focus-visible { outline: 2px solid #111; outline-offset: 2px; }
+
 /* ----- keyframes ----- */
 @keyframes pb-draw { to { stroke-dashoffset: 0; } }
 @keyframes pb-fadein { to { opacity: var(--o, 1); } }
