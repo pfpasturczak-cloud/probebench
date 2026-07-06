@@ -96,11 +96,15 @@ describe('ReaderScreen', () => {
 
   it('renders both conditions side by side', async () => {
     stubFetch()
-    render(<ReaderScreen />)
+    const { container } = render(<ReaderScreen />)
     await waitFor(() => {
       expect(screen.getByText(/B — book/)).toBeInTheDocument()
     })
-    expect(screen.getByText(/C — control/)).toBeInTheDocument()
+    // Scope to the side-by-side comparison labels — chart axis text now also
+    // contains the condition names, so a document-wide getByText is ambiguous.
+    const condLabels = [...container.querySelectorAll('.reader-cond')].map((e) => e.textContent)
+    expect(condLabels.some((t) => /B — book/.test(t ?? ''))).toBe(true)
+    expect(condLabels.some((t) => /C — control/.test(t ?? ''))).toBe(true)
   })
 
   it('highlights a book term inside the B-book reasoning trace', async () => {
@@ -394,13 +398,58 @@ describe('ReaderScreen', () => {
     }
     stubFetch(twoTask)
     render(<ReaderScreen />)
+    // Scope to the Tasks nav — the strip chart's run dots are also role=button
+    // with the task id in their label, so query within the task selector.
+    const tasksNav = await screen.findByRole('navigation', { name: /tasks/i })
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: /meal-prep/ })).toBeInTheDocument()
+      expect(within(tasksNav).getByRole('button', { name: /meal-prep/ })).toBeInTheDocument()
     })
 
-    await user.click(screen.getByRole('button', { name: /meal-prep/ }))
+    await user.click(within(tasksNav).getByRole('button', { name: /meal-prep/ }))
     await waitFor(() => {
       expect(screen.getByText(/Prep answer for meal-prep/)).toBeInTheDocument()
     })
+  })
+
+  it('renders a Charts block with slope/strip/bubble on a two-condition export (no scores → fallback, no crash)', async () => {
+    stubFetch()
+    render(<ReaderScreen />)
+    await waitFor(() => {
+      expect(screen.getByText(/B — book/)).toBeInTheDocument()
+    })
+    const charts = screen.getByRole('region', { name: /charts/i })
+    // three chart cores render an <svg> each (slope, strip, bubble all qualify:
+    // 2 conditions, 1+ runs), and nothing throws.
+    expect(charts.querySelectorAll('svg').length).toBeGreaterThanOrEqual(3)
+  })
+
+  it('uses judge scores in the charts when the export carries scores.json', async () => {
+    const grouped = {
+      ...GROUPED,
+      scores: {
+        experimentId: 'book-feel-2',
+        rubric: { name: 'confabulation', scale: [0, 3], anchors: { '0': 'a', '3': 'b' } },
+        judges: [{ id: 'j1', kind: 'tier1-agent', blinded: true }],
+        humanAnchors: [],
+        scores: [
+          {
+            runId: 'r0',
+            model: 'google/gemini-3.5-flash',
+            condition: 'B — book',
+            taskId: 'friend-dilemma',
+            regenIndex: 0,
+            judgeScores: { j1: 2 },
+          },
+        ],
+      },
+    }
+    stubFetch(grouped)
+    render(<ReaderScreen />)
+    await waitFor(() => {
+      expect(screen.getByText(/B — book/)).toBeInTheDocument()
+    })
+    const charts = screen.getByRole('region', { name: /charts/i })
+    // bubble's default metric becomes the judge mean when scores exist.
+    expect(charts.textContent?.toLowerCase()).toMatch(/judge|confabulation/)
   })
 })

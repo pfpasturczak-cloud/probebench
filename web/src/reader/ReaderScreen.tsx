@@ -2,6 +2,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { highlightTerms } from './leakHighlight'
 import { BOOK_TERMS, CONTROL_TERMS, termsForCondition } from './leakTerms'
+import { Chart } from '../viz/Chart'
+import { CHARTS } from '../viz/charts'
+import { toReportData } from '../viz/data'
+import type { ScoresDoc } from '../viz/data'
 import './reader.css'
 
 // ---- Shapes returned by the server (R1) ----
@@ -45,6 +49,8 @@ interface GroupedExport {
   models: string[]
   conditions: string[]
   tasks: TaskGroup[]
+  /** Judge scores served alongside the export (Task 0.2). null when unjudged. */
+  scores?: ScoresDoc | null
 }
 
 type ExportsState =
@@ -204,6 +210,20 @@ export function ReaderScreen() {
     () => data?.tasks.find((t) => t.taskId === activeTaskId) ?? null,
     [data, activeTaskId],
   )
+
+  // Normalize the export (+ any scores) into the one shape the chart kit reads,
+  // recomputed only when the export changes. Charts whose requirements the data
+  // doesn't meet are simply not rendered (the composer, Phase 2, will show them
+  // greyed with a reason).
+  const reportData = useMemo(
+    () => (data ? toReportData(data, data.scores ?? null) : null),
+    [data],
+  )
+  const availableCharts = useMemo(
+    () => (reportData ? CHARTS.filter((c) => c.meta.requires(reportData).ok) : []),
+    [reportData],
+  )
+  const [chartsOpen, setChartsOpen] = useState(true)
 
   // Leakage headline: across ALL tasks, count book traces with ≥1 book term
   // vs control traces with ≥1 control term. Honest contrast.
@@ -414,6 +434,44 @@ export function ReaderScreen() {
               <b>No book-condition traces to compare in this export.</b>
             )}
           </div>
+
+          {reportData && availableCharts.length > 0 && (
+            <section
+              className="reader-charts"
+              role="region"
+              aria-label="Charts"
+            >
+              <button
+                type="button"
+                className="reader-charts-toggle"
+                aria-expanded={chartsOpen}
+                onClick={() => setChartsOpen((v) => !v)}
+              >
+                {chartsOpen ? '▾' : '▸'} Charts ({availableCharts.length})
+              </button>
+              {chartsOpen && (
+                <div className="reader-charts-body">
+                  {availableCharts.map((chart) => (
+                    <figure key={chart.meta.id} className="reader-chart">
+                      <figcaption className="reader-chart-cap">{chart.meta.title}</figcaption>
+                      <Chart
+                        module={chart}
+                        data={reportData}
+                        opts={{
+                          // Selecting a run/cell brings its task into the reading pane.
+                          onSelectRun: (runId) => {
+                            const task = runId.split('|')[2]
+                            if (task) setActiveTask(task)
+                          },
+                          onSelectCell: () => {},
+                        }}
+                      />
+                    </figure>
+                  ))}
+                </div>
+              )}
+            </section>
+          )}
 
           {activeTaskId && (
             <div

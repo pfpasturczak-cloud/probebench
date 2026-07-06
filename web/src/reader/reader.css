@@ -625,3 +625,74 @@ mark {
     grid-template-columns: 1fr;
   }
 }
+
+/* ---- Charts block (the viz kit, above the reading pane) ---- */
+.reader-charts {
+  border: 1px solid var(--reader-hair, #e6e6e6);
+  margin: 28px 0 8px;
+}
+.reader-charts-toggle {
+  width: 100%;
+  text-align: left;
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #444;
+  background: #f7f7f7;
+  border: none;
+  border-bottom: 1px solid var(--reader-hair, #e6e6e6);
+  padding: 10px 14px;
+  cursor: pointer;
+}
+.reader-charts-toggle:hover {
+  color: #111;
+}
+.reader-charts-body {
+  padding: 8px 16px 20px;
+}
+.reader-chart {
+  margin: 24px 0 0;
+}
+.reader-chart:first-child {
+  margin-top: 12px;
+}
+.reader-chart-cap {
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #888;
+  margin: 0 0 8px;
+}
+.pb-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.pb-chip {
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  font-size: 11.5px;
+  padding: 4px 10px;
+  background: #fff;
+  border: 1px solid #cfcfcf;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.pb-chip[aria-pressed='true'] {
+  border-color: #111;
+  background: #f7f7f7;
+}
+.pb-chip:focus-visible {
+  outline: 2px solid #111;
+  outline-offset: 2px;
+}
+.pb-chart-note {
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  font-size: 11px;
+  color: #666;
+  margin-top: 10px;
+}
