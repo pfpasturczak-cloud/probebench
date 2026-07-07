@@ -50,6 +50,27 @@ export const CHART_CSS = `
 .pb-chart .mbtn[aria-pressed="true"] { background: #111; color: #fff; border-color: #111; }
 .pb-chart .mbtn:focus-visible { outline: 2px solid #111; outline-offset: 2px; }
 
+/* ----- report skins (used by the standalone findings export) ----- */
+.pb-report { padding: 8px 0; }
+.pb-report-item { margin: 0 0 40px; }
+.pb-report-cap {
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase;
+  color: #888; margin: 0 0 10px;
+}
+/* dark "poster" skin: near-black ground, light chrome. Chart marks keep their
+   fixed model colors, which read on both grounds. */
+.pb-report-dark { background: #0e0e12; color: #e8e8ee; padding: 12px 16px; }
+.pb-report-dark .pb-report-cap { color: #8f8f98; }
+.pb-report-dark .pb-chart .axis { stroke: #26262c; }
+.pb-report-dark .pb-chart .axis-strong { stroke: #3a3a44; }
+.pb-report-dark .pb-chart svg text { fill: #c9c9d2; }
+.pb-report-dark .pb-chip { background: #16161c; border-color: #3a3a44; color: #c9c9d2; }
+.pb-report-dark .pb-chip[aria-pressed='true'] { background: #26262c; border-color: #6a6a7a; }
+.pb-report-dark .mbtn { background: #16161c; border-color: #3a3a44; color: #c9c9d2; }
+.pb-report-dark .mbtn[aria-pressed='true'] { background: #e8e8ee; color: #0e0e12; border-color: #e8e8ee; }
+.pb-report-dark .pb-chart-note { color: #8f8f98; }
+
 /* ----- keyframes ----- */
 @keyframes pb-draw { to { stroke-dashoffset: 0; } }
 @keyframes pb-fadein { to { opacity: var(--o, 1); } }
