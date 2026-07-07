@@ -50,6 +50,16 @@ export const CHART_CSS = `
 .pb-chart .mbtn[aria-pressed="true"] { background: #111; color: #fff; border-color: #111; }
 .pb-chart .mbtn:focus-visible { outline: 2px solid #111; outline-offset: 2px; }
 
+/* ----- radar (04): fingerprints bloom in; overlay perimeter marches ----- */
+.pb-chart .pb-radar-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 8px; }
+.pb-chart .pb-radar-overlay { max-width: 420px; margin: 0 auto; }
+.pb-chart .rshape, .pb-chart .rdot { transform-box: fill-box; transform-origin: center; opacity: 0; }
+.pb-chart.inview .rshape { animation: pb-bloom .8s cubic-bezier(.34,1.3,.5,1) var(--d, 0ms) forwards; }
+.pb-chart.inview .rdot { animation: pb-fadein .4s ease calc(var(--d, 0ms) + 500ms) forwards; }
+.pb-chart .opoly { stroke-dasharray: 5 9; animation: pb-march 10s linear infinite; }
+@keyframes pb-bloom { from { opacity: 0; transform: scale(.1); } to { opacity: 1; transform: scale(1); } }
+@keyframes pb-march { to { stroke-dashoffset: -140; } }
+
 /* ----- flow (06): dark poster field, ribbons draw in on reveal ----- */
 .pb-chart.pb-flow { background: #0e0e12; padding: 12px 16px; }
 .pb-chart .flow-ribbon { stroke-dasharray: 1; stroke-dashoffset: 1; fill: none; cursor: pointer; transition: stroke-opacity .2s ease; }
@@ -95,6 +105,8 @@ export const CHART_CSS = `
   .pb-chart .mline.sel .glowdot { opacity: 0; }
   .pb-chart .flow-ribbon { stroke-dashoffset: 0; animation: none !important; }
   .pb-chart .flow-label { opacity: 1; animation: none !important; }
+  .pb-chart .rshape, .pb-chart .rdot { opacity: 1; animation: none !important; transform: none; }
+  .pb-chart .opoly { animation: none; }
 }
 `
 
