@@ -98,7 +98,10 @@ export const slope: ChartModule = {
       }</text>`
     }
     const midY = (yTop + yBot) / 2
-    svg += `<text transform="rotate(-90, 84, ${midY})" x="84" y="${midY}" font-size="11" fill="#666" text-anchor="middle" letter-spacing="1.5">${plan.label.toUpperCase()}</text>`
+    // Rotated y-axis title, placed to the LEFT of the tick numbers. The ticks are
+    // right-anchored at x0-68 (≈102) and can be three digits wide, so the title
+    // sits at x=30 to clear them (the mockup's single-digit 0–3 ticks hid this).
+    svg += `<text transform="rotate(-90, 30, ${midY})" x="30" y="${midY}" font-size="11" fill="#666" text-anchor="middle" letter-spacing="1.5">${plan.label.toUpperCase()}</text>`
     svg += `<text x="${x0}" y="${H - 14}" font-size="12" fill="#444" text-anchor="middle" letter-spacing="2">${poleA.toUpperCase()}</text>`
     svg += `<text x="${x1}" y="${H - 14}" font-size="12" fill="#444" text-anchor="middle" letter-spacing="2">${poleB.toUpperCase()}</text>`
     svg += `<line class="axis-strong" x1="${x0}" x2="${x0}" y1="${yTop - 8}" y2="${yBot + 8}"/>`

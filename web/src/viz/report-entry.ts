@@ -1,7 +1,13 @@
 import { chartById } from './charts'
 import { ensureChartStyles } from './charts/styles'
-import type { ReportData } from './data'
+import { toReportData } from './data'
+import type { ReportData, ExportPayload, ScoresDoc } from './data'
 import type { Cleanup } from './charts/types'
+
+// Re-exported so the standalone bundle exposes normalization too: the findings
+// export embeds the raw server payload and lets the runtime build ReportData in
+// the browser, keeping one source of truth for the adapter.
+export { toReportData } from './data'
 
 /**
  * The standalone report runtime — the framework-free entry point the single-file
@@ -49,10 +55,30 @@ export function renderReport(host: HTMLElement, data: ReportData, composition: R
     root.appendChild(item)
 
     cleanups.push(chart.render(mount, data, { skin: composition.skin }))
+
+    // Reveal on load: the export has no scroll-driven IntersectionObserver, so
+    // without this the entrance-animation marks (slope lines, strip dots) would
+    // stay at opacity 0. The animations run once and settle at their final state.
+    mount.querySelectorAll('.pb-chart').forEach((c) => c.classList.add('inview'))
   }
 
   return () => {
     for (const c of cleanups) c()
     host.innerHTML = ''
   }
+}
+
+/**
+ * Convenience for the findings export: normalize a raw grouped export payload
+ * (+ optional scores) into {@link ReportData} and render it. The single-file
+ * HTML embeds the exact server payload and calls this, so the browser does the
+ * same normalization the app does — no duplicated adapter on the server.
+ */
+export function renderReportFromExport(
+  host: HTMLElement,
+  exportPayload: ExportPayload,
+  scores: ScoresDoc | null,
+  composition: ReportComposition,
+): Cleanup {
+  return renderReport(host, toReportData(exportPayload, scores), composition)
 }

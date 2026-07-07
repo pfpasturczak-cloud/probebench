@@ -52,4 +52,22 @@ describe('<Chart>', () => {
     render(<Chart module={fake.module} data={DATA} opts={{ onSelectRun }} />)
     expect(fake.render).toHaveBeenCalledWith(expect.any(HTMLElement), DATA, { onSelectRun })
   })
+
+  it('reveals the chart (adds .inview) so entrance animations run', () => {
+    // A chart that draws a .pb-chart wrapper; the wrapper must end up .inview or
+    // the animated marks stay at opacity 0. In jsdom (no IntersectionObserver)
+    // the wrapper is revealed immediately.
+    const cleanup = vi.fn()
+    const module: ChartModule = {
+      meta: { id: 'fake', title: 'Fake', requires: () => ({ ok: true }) },
+      render: (h: HTMLElement) => {
+        const inner = document.createElement('div')
+        inner.className = 'pb-chart'
+        h.appendChild(inner)
+        return cleanup
+      },
+    }
+    const { container } = render(<Chart module={module} data={DATA} />)
+    expect(container.querySelector('.pb-chart')?.classList.contains('inview')).toBe(true)
+  })
 })

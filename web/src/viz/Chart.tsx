@@ -30,7 +30,35 @@ export function Chart({
     const host = hostRef.current
     if (!host) return
     const cleanup = module.render(host, data, optsRef.current)
-    return cleanup
+
+    // Reveal the chart so its entrance animations run. Motion fires on
+    // attention: an IntersectionObserver adds `.inview` when the chart scrolls
+    // into view, then stops watching. Where IO is unavailable (jsdom) we reveal
+    // immediately. `.inview` is inert under prefers-reduced-motion (the CSS
+    // disables the animations), so this is safe there too.
+    const targets = host.querySelectorAll<HTMLElement>('.pb-chart')
+    let io: IntersectionObserver | undefined
+    if (typeof IntersectionObserver !== 'undefined') {
+      io = new IntersectionObserver(
+        (entries, obs) => {
+          for (const e of entries) {
+            if (e.isIntersecting) {
+              e.target.classList.add('inview')
+              obs.unobserve(e.target)
+            }
+          }
+        },
+        { threshold: 0.15 },
+      )
+      targets.forEach((t) => io!.observe(t))
+    } else {
+      targets.forEach((t) => t.classList.add('inview'))
+    }
+
+    return () => {
+      io?.disconnect()
+      cleanup()
+    }
     // Re-run only when the chart or its data changes; opts is read via the ref.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [module, data])

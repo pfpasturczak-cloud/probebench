@@ -294,4 +294,59 @@ describe('server: exports routes', () => {
       rmSync(base, { recursive: true, force: true })
     }
   })
+
+  it('GET /exports/:name/report.html serves a self-contained HTML document', async () => {
+    const { base } = setupDemo()
+    writeFileSync(
+      join(base, 'demo', 'report.json'),
+      JSON.stringify({ version: 1, charts: ['slope', 'strip'], skin: 'dark' }),
+    )
+    const app = buildApp({ dbPath: ':memory:', outBaseDir: base })
+    try {
+      const res = await app.inject({ method: 'GET', url: '/exports/demo/report.html' })
+      expect(res.statusCode).toBe(200)
+      expect(res.headers['content-type']).toMatch(/text\/html/)
+
+      const html = res.body
+      expect(html).toMatch(/^<!doctype html>/i)
+      // self-contained: no external resource URLs anywhere in the document
+      expect(html).not.toMatch(/https?:\/\//)
+      // the runtime + a call to render it are inlined
+      expect(html).toContain('ProbeBenchReport')
+      // the composition (chart ids + skin) is embedded
+      expect(html).toContain('slope')
+      expect(html).toContain('strip')
+      expect(html).toContain('dark')
+    } finally {
+      await app.close()
+      rmSync(base, { recursive: true, force: true })
+    }
+  })
+
+  it('GET /exports/:name/report.html defaults to all available charts when no report.json exists', async () => {
+    const { base } = setupDemo()
+    const app = buildApp({ dbPath: ':memory:', outBaseDir: base })
+    try {
+      const res = await app.inject({ method: 'GET', url: '/exports/demo/report.html' })
+      expect(res.statusCode).toBe(200)
+      expect(res.headers['content-type']).toMatch(/text\/html/)
+      // still self-contained
+      expect(res.body).not.toMatch(/https?:\/\//)
+    } finally {
+      await app.close()
+      rmSync(base, { recursive: true, force: true })
+    }
+  })
+
+  it('GET /exports/:name/report.html is 404 for a missing export', async () => {
+    const { base } = setupDemo()
+    const app = buildApp({ dbPath: ':memory:', outBaseDir: base })
+    try {
+      const res = await app.inject({ method: 'GET', url: '/exports/nope/report.html' })
+      expect(res.statusCode).toBe(404)
+    } finally {
+      await app.close()
+      rmSync(base, { recursive: true, force: true })
+    }
+  })
 })
