@@ -38,6 +38,15 @@ export function renderReport(host: HTMLElement, data: ReportData, composition: R
   root.className = composition.skin === 'dark' ? 'pb-report pb-report-dark' : 'pb-report'
   host.appendChild(root)
 
+  // Provenance caveat: never let provisional local-agent scores pass as final.
+  if (data.provenance === 'local-agent-judge') {
+    const banner = host.ownerDocument.createElement('div')
+    banner.className = 'pb-provenance'
+    banner.textContent =
+      '⚠ Judge scores here are from local agent judges (non-isolated, provisional) — not the final Tier-1 judging pass.'
+    root.appendChild(banner)
+  }
+
   const cleanups: Cleanup[] = []
   for (const id of composition.charts) {
     const chart = chartById(id)

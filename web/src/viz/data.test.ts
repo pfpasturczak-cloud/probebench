@@ -118,6 +118,12 @@ describe('toReportData', () => {
     expect(d.humanAnchors).toEqual([])
   })
 
+  it('carries a scores provenance marker through', () => {
+    const scores = { ...makeScores(), provenance: 'local-agent-judge' }
+    const d = toReportData(makeExport(), scores)
+    expect(d.provenance).toBe('local-agent-judge')
+  })
+
   it('defaults missing usage fields to 0', () => {
     const exp = makeExport()
     exp.tasks[0].conditions[0].models[0].regens[0] = {

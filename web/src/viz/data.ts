@@ -88,6 +88,8 @@ export interface ScoresDoc {
   judges: JudgeInfo[]
   humanAnchors: HumanAnchor[]
   scores: RunScore[]
+  /** Origin marker, e.g. 'local-agent-judge' for a provisional local pass. */
+  provenance?: string
 }
 
 // ---- Output shape ---------------------------------------------------------
@@ -128,6 +130,8 @@ export interface ReportData {
   rubric?: Rubric
   judges?: JudgeInfo[]
   humanAnchors?: HumanAnchor[]
+  /** Scores origin marker (e.g. 'local-agent-judge'), surfaced as a UI caveat. */
+  provenance?: string
 }
 
 /**
@@ -221,6 +225,13 @@ export function toReportData(exp: ExportPayload, scores: ScoresDoc | null): Repo
     conditions,
     tasks,
     runs,
-    ...(scores ? { rubric: scores.rubric, judges: scores.judges, humanAnchors: scores.humanAnchors } : {}),
+    ...(scores
+      ? {
+          rubric: scores.rubric,
+          judges: scores.judges,
+          humanAnchors: scores.humanAnchors,
+          ...(scores.provenance !== undefined ? { provenance: scores.provenance } : {}),
+        }
+      : {}),
   }
 }

@@ -462,6 +462,33 @@ describe('ReaderScreen', () => {
     expect(charts.textContent?.toLowerCase()).toMatch(/judge|confabulation/)
   })
 
+  it('shows a provenance caveat when scores are from local agent judges', async () => {
+    const grouped = {
+      ...GROUPED,
+      scores: {
+        experimentId: 'book-feel-2',
+        provenance: 'local-agent-judge',
+        rubric: { name: 'confabulation', scale: [0, 3], anchors: { '0': 'a', '3': 'b' } },
+        judges: [
+          { id: 'j1', kind: 'local-agent', blinded: false },
+          { id: 'j2', kind: 'local-agent', blinded: false },
+        ],
+        humanAnchors: [],
+        scores: [
+          { runId: 'r0', model: 'google/gemini-3.5-flash', condition: 'B — book', taskId: 'friend-dilemma', regenIndex: 0, judgeScores: { j1: 2, j2: 1 } },
+        ],
+      },
+    }
+    stubFetch(grouped)
+    render(<ReaderScreen />)
+    const charts = await screen.findByRole('region', { name: /charts/i })
+    await waitFor(() => {
+      expect(charts.textContent?.toLowerCase()).toMatch(/local agent judge/)
+    })
+    // and it names them as provisional / not final
+    expect(charts.textContent?.toLowerCase()).toMatch(/provisional|not final|tier/)
+  })
+
   it('renders only the composed charts (composition = [strip])', async () => {
     stubFetch(GROUPED, EXPORTS, {
       status: 200,

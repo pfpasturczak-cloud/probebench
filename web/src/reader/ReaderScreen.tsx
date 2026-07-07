@@ -467,6 +467,12 @@ export function ReaderScreen() {
               </button>
               {chartsOpen && (
                 <div className="reader-charts-body">
+                  {reportData.provenance === 'local-agent-judge' && (
+                    <div className="reader-provenance" role="note">
+                      ⚠ Judge scores here are from <strong>local agent judges</strong>{' '}
+                      (non-isolated, provisional) — not the final Tier-1 judging pass.
+                    </div>
+                  )}
                   <ReportComposer
                     data={reportData}
                     exportName={data.name}

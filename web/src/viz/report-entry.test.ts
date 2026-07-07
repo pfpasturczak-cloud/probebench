@@ -96,6 +96,13 @@ describe('renderReport', () => {
     expect(charts.every((c) => c.classList.contains('inview'))).toBe(true)
   })
 
+  it('shows the provenance caveat when the data is from local agent judges', () => {
+    const el = host()
+    const data = { ...twoByTwoScored(), provenance: 'local-agent-judge' }
+    renderReport(el, data, { charts: ['strip'], skin: 'light' })
+    expect(el.textContent?.toLowerCase()).toMatch(/local agent judge/)
+  })
+
   it('renderReportFromExport normalizes a raw export payload and renders', () => {
     const el = host()
     renderReportFromExport(el, rawExport(), null, { charts: ['slope', 'strip'], skin: 'light' })

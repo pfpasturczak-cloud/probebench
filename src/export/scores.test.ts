@@ -40,4 +40,14 @@ describe('parseScores', () => {
   it('rejects a MOCK document', () => {
     expect(() => parseScores(JSON.stringify({ ...valid, MOCK: true }))).toThrow(/MOCK/)
   })
+
+  it('preserves an optional provenance field', () => {
+    const doc = parseScores(JSON.stringify({ ...valid, provenance: 'local-agent-judge' }))
+    expect(doc.provenance).toBe('local-agent-judge')
+  })
+
+  it('leaves provenance undefined when absent', () => {
+    const doc = parseScores(JSON.stringify(valid))
+    expect(doc.provenance).toBeUndefined()
+  })
 })

@@ -79,6 +79,13 @@ export const CHART_CSS = `
 
 /* ----- report skins (used by the standalone findings export) ----- */
 .pb-report { padding: 8px 0; }
+.pb-provenance {
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  font-size: 12px; line-height: 1.5; color: #8a5a00;
+  background: #fff7e6; border: 1px solid #f0d090; border-radius: 3px;
+  padding: 10px 14px; margin: 0 0 24px;
+}
+.pb-report-dark .pb-provenance { color: #f2c66b; background: #2a2410; border-color: #5a4a20; }
 .pb-report-item { margin: 0 0 40px; }
 .pb-report-cap {
   font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;

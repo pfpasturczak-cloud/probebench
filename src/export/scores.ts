@@ -56,6 +56,12 @@ export interface ScoresDoc {
   judges: JudgeInfo[]
   humanAnchors: HumanAnchor[]
   scores: RunScore[]
+  /**
+   * Optional origin marker for the scores, e.g. `'local-agent-judge'` for a
+   * provisional local pass. When present, the UI surfaces a caveat so these are
+   * never mistaken for a final judging run. Absent = unmarked (real) scores.
+   */
+  provenance?: string
 }
 
 const RubricSchema = z.object({
@@ -95,6 +101,7 @@ const ScoresDocSchema = z
     judges: z.array(JudgeInfoSchema),
     humanAnchors: z.array(HumanAnchorSchema),
     scores: z.array(RunScoreSchema),
+    provenance: z.string().optional(),
   })
   // Cross-field rule: no judge may score a run outside the rubric's own scale.
   // A score of 7 on a 0–3 rubric is a data error, not a rendering concern, so we
