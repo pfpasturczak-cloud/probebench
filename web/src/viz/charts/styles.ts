@@ -50,6 +50,14 @@ export const CHART_CSS = `
 .pb-chart .mbtn[aria-pressed="true"] { background: #111; color: #fff; border-color: #111; }
 .pb-chart .mbtn:focus-visible { outline: 2px solid #111; outline-offset: 2px; }
 
+/* ----- flow (06): dark poster field, ribbons draw in on reveal ----- */
+.pb-chart.pb-flow { background: #0e0e12; padding: 12px 16px; }
+.pb-chart .flow-ribbon { stroke-dasharray: 1; stroke-dashoffset: 1; fill: none; cursor: pointer; transition: stroke-opacity .2s ease; }
+.pb-chart.inview .flow-ribbon { animation: pb-draw 1.1s cubic-bezier(.4,0,.2,1) var(--d, 0ms) forwards; }
+.pb-chart .flow-ribbon.faded { stroke-opacity: 0.06 !important; }
+.pb-chart .flow-label { opacity: 0; cursor: pointer; }
+.pb-chart.inview .flow-label { animation: pb-fadein .6s ease calc(var(--d, 0ms) + 500ms) forwards; }
+
 /* ----- behavior map (07): inherently a dark field so runs read as light-on-dark ----- */
 .pb-chart.pb-map canvas { background: #0e0e12; border: 1px solid #26262c; }
 
@@ -85,6 +93,8 @@ export const CHART_CSS = `
   .pb-chart .mline .endpt, .pb-chart .regen-dot, .pb-chart .swarm-dot { animation: none !important; opacity: var(--o, 1); transform: none; }
   .pb-chart.inview .mline.sel .endpt { animation: none !important; }
   .pb-chart .mline.sel .glowdot { opacity: 0; }
+  .pb-chart .flow-ribbon { stroke-dashoffset: 0; animation: none !important; }
+  .pb-chart .flow-label { opacity: 1; animation: none !important; }
 }
 `
 
