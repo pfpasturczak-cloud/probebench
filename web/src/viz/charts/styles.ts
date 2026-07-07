@@ -50,6 +50,9 @@ export const CHART_CSS = `
 .pb-chart .mbtn[aria-pressed="true"] { background: #111; color: #fff; border-color: #111; }
 .pb-chart .mbtn:focus-visible { outline: 2px solid #111; outline-offset: 2px; }
 
+/* ----- behavior map (07): inherently a dark field so runs read as light-on-dark ----- */
+.pb-chart.pb-map canvas { background: #0e0e12; border: 1px solid #26262c; }
+
 /* ----- report skins (used by the standalone findings export) ----- */
 .pb-report { padding: 8px 0; }
 .pb-report-item { margin: 0 0 40px; }

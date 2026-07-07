@@ -2,6 +2,7 @@ import type { ChartModule } from './types'
 import { slope } from './slope'
 import { strip } from './strip'
 import { bubble } from './bubble'
+import { map } from './map'
 
 /**
  * The chart registry. Charts append themselves here in declaration order; the
@@ -19,7 +20,7 @@ export function assertUniqueIds(modules: ChartModule[]): void {
 }
 
 // Charts are added to this array as they are implemented (Tasks 1.2+).
-export const CHARTS: ChartModule[] = [slope, strip, bubble]
+export const CHARTS: ChartModule[] = [slope, strip, bubble, map]
 
 assertUniqueIds(CHARTS)
 
