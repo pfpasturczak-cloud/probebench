@@ -3,7 +3,7 @@ import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { ReportComposer } from './ReportComposer'
 import type { ChartModule } from '../viz/charts/types'
-import { twoByTwoScoreless } from '../viz/__fixtures__/reportData'
+import { twoByTwoScoreless, twoByTwoScored } from '../viz/__fixtures__/reportData'
 
 function json(body: unknown, status = 200) {
   return { ok: status >= 200 && status < 300, status, json: async () => body }
@@ -106,5 +106,28 @@ describe('ReportComposer', () => {
       const last = onChange.mock.calls.at(-1)![0]
       expect(last.charts).toContain('slope') // available + default-on
     })
+  })
+
+  // Integration against the REAL registry: the scores-dependent charts must gate.
+  it('gates flow and agree on the real registry when scores are absent', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => json({ error: 'not found' }, 404)))
+    render(<ReportComposer data={twoByTwoScoreless()} exportName="demo" />)
+    await waitFor(() => {
+      // slope is available (falls back to reasoning tokens)
+      expect(screen.getByLabelText(/slopegraph/i)).toBeEnabled()
+    })
+    // flow + agree require scores → disabled with a reason
+    expect(screen.getByLabelText(/flow/i)).toBeDisabled()
+    expect(screen.getByLabelText(/agreement/i)).toBeDisabled()
+    expect(screen.getAllByText(/needs scores\.json/i).length).toBeGreaterThanOrEqual(1)
+  })
+
+  it('enables flow and agree on the real registry when scores are present', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => json({ error: 'not found' }, 404)))
+    render(<ReportComposer data={twoByTwoScored()} exportName="demo" />)
+    await waitFor(() => {
+      expect(screen.getByLabelText(/flow/i)).toBeEnabled()
+    })
+    expect(screen.getByLabelText(/agreement/i)).toBeEnabled()
   })
 })
