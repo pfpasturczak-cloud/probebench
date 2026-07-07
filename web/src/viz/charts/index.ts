@@ -5,6 +5,7 @@ import { bubble } from './bubble'
 import { map } from './map'
 import { flow } from './flow'
 import { radar } from './radar'
+import { agree } from './agree'
 
 /**
  * The chart registry. Charts append themselves here in declaration order; the
@@ -22,7 +23,7 @@ export function assertUniqueIds(modules: ChartModule[]): void {
 }
 
 // Charts are added to this array as they are implemented (Tasks 1.2+).
-export const CHARTS: ChartModule[] = [slope, strip, bubble, radar, flow, map]
+export const CHARTS: ChartModule[] = [slope, strip, bubble, radar, agree, flow, map]
 
 assertUniqueIds(CHARTS)
 

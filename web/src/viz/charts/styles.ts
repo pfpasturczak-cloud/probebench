@@ -50,6 +50,12 @@ export const CHART_CSS = `
 .pb-chart .mbtn[aria-pressed="true"] { background: #111; color: #fff; border-color: #111; }
 .pb-chart .mbtn:focus-visible { outline: 2px solid #111; outline-offset: 2px; }
 
+/* ----- judge agreement (05): dots pop in, anchors fade up ----- */
+.pb-chart .ruler-dot { opacity: 0; transform-box: fill-box; transform-origin: center; }
+.pb-chart.inview .ruler-dot { animation: pb-pop .35s ease var(--d, 0ms) both; }
+.pb-chart .ruler-anchor { opacity: 0; }
+.pb-chart.inview .ruler-anchor { animation: pb-fadein .5s ease calc(var(--d, 0ms) + 700ms) forwards; }
+
 /* ----- radar (04): fingerprints bloom in; overlay perimeter marches ----- */
 .pb-chart .pb-radar-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 8px; }
 .pb-chart .pb-radar-overlay { max-width: 420px; margin: 0 auto; }
@@ -107,6 +113,7 @@ export const CHART_CSS = `
   .pb-chart .flow-label { opacity: 1; animation: none !important; }
   .pb-chart .rshape, .pb-chart .rdot { opacity: 1; animation: none !important; transform: none; }
   .pb-chart .opoly { animation: none; }
+  .pb-chart .ruler-dot, .pb-chart .ruler-anchor { opacity: var(--o, 1); animation: none !important; transform: none; }
 }
 `
 
