@@ -23,6 +23,7 @@ function emptyCondition(): DraftCondition {
     id: uid(),
     label: '',
     documents: [],
+    documentTokens: null,
     systemPrompt: '',
     prefix: '',
     suffix: '',

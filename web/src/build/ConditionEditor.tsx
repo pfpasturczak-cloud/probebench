@@ -45,7 +45,10 @@ export function ConditionEditor({
 
       <DocumentDrop
         documentHash={documentHash}
-        onUploaded={(hash) => onChange({ documents: [hash] })}
+        tokenCount={condition.documentTokens ?? undefined}
+        onUploaded={(hash, tokens) =>
+          onChange({ documents: [hash], documentTokens: tokens })
+        }
       />
 
       <div className="row2" style={{ marginTop: 14 }}>

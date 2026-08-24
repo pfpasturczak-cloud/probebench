@@ -25,6 +25,7 @@ export function DocumentDrop({
   const inputRef = useRef<HTMLInputElement>(null)
   const inputId = useId()
   const [fileName, setFileName] = useState<string | null>(null)
+  const [uploadedTokens, setUploadedTokens] = useState<number | null>(null)
   const [uploading, setUploading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -42,6 +43,7 @@ export function DocumentDrop({
         throw new Error(`Upload failed (${res.status})`)
       }
       const data = (await res.json()) as UploadResponse
+      setUploadedTokens(data.tokenCount)
       onUploaded(data.contentHash, data.tokenCount)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Upload failed')
@@ -72,7 +74,7 @@ export function DocumentDrop({
     if (file) void upload(file)
   }
 
-  const displayCount = tokenCount ?? 0
+  const displayCount = tokenCount ?? uploadedTokens ?? 0
 
   return (
     <div className="field" style={{ margin: 0 }}>

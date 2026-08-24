@@ -9,6 +9,8 @@ export interface DraftCondition {
   id: string
   label: string
   documents: string[]
+  /** Token count of the attached document — display only, not sent to the server. */
+  documentTokens: number | null
   systemPrompt: string
   prefix: string
   suffix: string
