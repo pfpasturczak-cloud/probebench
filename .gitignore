@@ -6,3 +6,4 @@ dist/
 out/
 /probebench.db
 .worktrees/
+.playwright-mcp/
