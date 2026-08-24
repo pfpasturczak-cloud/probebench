@@ -59,6 +59,8 @@ Run via `npm run cli -- <command>` (or `node dist/cli/index.js <command>` after 
 
 ## Template #1: The Remarkable Half
 
+> **Note:** the probe's target document — the full text of *The Remarkable Half* (a published book) — is **not distributed** in this repository. `templates/remarkable-half.json` and `scripts/gen-leak-terms.mjs` reference it by filename; drop your own copy (or any ~50k-token document) at the repo root to run this probe. The public-domain Dickens control document *is* included.
+
 [`templates/remarkable-half.json`](templates/remarkable-half.json) asks whether a ~50k-token book about human–AI collaboration in a model's context "bleeds" into unrelated tasks (Condition **B-book**) but not under a matched-length control document (Condition **C-control**).
 
 - **3 conditions**: `A-none` · `B-book` (the book) · `C-control` (a length-matched Dickens excerpt).
